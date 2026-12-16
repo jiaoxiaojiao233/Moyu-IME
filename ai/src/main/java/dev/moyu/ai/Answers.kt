@@ -70,7 +70,7 @@ object Answers {
         Decision(full,badge,if(copy) if(policy("detail")=="false") items.joinToString("\n"){(if(many) labels[it.order-1]+". " else "")+it.answer} else full else null,true)
     }.getOrElse { Decision(raw,"查看") }
 
-    private val partial=Regex("""\"(?:answer|explanation)\"\s*:\s*(\"(?:[^\"\\]|\\.)*\")""")
+    private val partial=Regex("""\"(?:answer|explanation)\"\s*:\s*(\"(?:[^\"\\]|\\.)*+\")""")
     fun preview(raw:String):String {
         if(!raw.trimStart().startsWith("{") && !raw.startsWith("```")) return raw
         return partial.findAll(raw).mapNotNull { runCatching { Json.parseToJsonElement(it.groupValues[1]).jsonPrimitive.content }.getOrNull() }

@@ -4,7 +4,7 @@ import android.text.InputType.*
 import android.view.inputmethod.EditorInfo
 
 enum class Layer { CN, EN, SYMBOL, NUMBER, PHONE }
-data class Field(val layer:Layer,val sensitive:Boolean,val action:Int,val label:String,val extra:String) {
+data class Field(val layer:Layer,val sensitive:Boolean,val action:Int,val label:String,val extra:String,val password:Boolean=false) {
     companion object {
         fun parse(input:Int,options:Int):Field {
             val kind=input and TYPE_MASK_CLASS
@@ -26,7 +26,7 @@ data class Field(val layer:Layer,val sensitive:Boolean,val action:Int,val label:
                 TYPE_CLASS_NUMBER,TYPE_CLASS_DATETIME->Layer.NUMBER
                 else->if(pass||extra!="") Layer.EN else Layer.CN
             }
-            return Field(layer,pass || options and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING!=0,action,label,extra)
+            return Field(layer,pass || options and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING!=0,action,label,extra,pass)
         }
     }
 }

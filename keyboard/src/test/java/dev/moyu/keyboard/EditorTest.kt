@@ -30,6 +30,9 @@ class EditorTest {
         assertFalse(Field.parse(17,0).sensitive)
         assertTrue(Field.parse(18,0).sensitive)
         assertTrue(Field.parse(129,0).sensitive)
+        assertTrue(Field.parse(129,0).password)
+        assertTrue(Field.parse(18,0).password)
+        assertFalse(Field.parse(1,0x1000000).password)
         assertEquals(Layer.PHONE,Field.parse(3,0).layer)
         assertEquals("搜索",Field.parse(1,3).label)
     }

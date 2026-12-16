@@ -7,7 +7,7 @@ import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.*
 import kotlin.math.*
 
-internal object FrameTools {
+object FrameTools {
     fun valid(image:Bitmap):Boolean {
         var low=255;var high=0
         for(y in 2..30) for(x in 2..30) {
@@ -28,6 +28,10 @@ internal object FrameTools {
         }finally {if(out!==source)out.recycle()}
     }
     fun ocr(context:Context,images:List<ByteArray>):String {
+        // The SDK x86_64 / ARM bridge can crash in bionic sscanf during TessBaseAPI.init.
+        val translated=android.os.Build.SUPPORTED_ABIS.firstOrNull()=="x86_64" &&
+            context.applicationInfo.nativeLibraryDir?.endsWith("/arm64")==true
+        check(!translated){"此模拟器不支持转译运行 OCR，请使用原生 ABI 测试包"}
         val dir=File(context.noBackupFilesDir,"tessdata")
         dir.mkdirs()
         for(lang in listOf("chi_sim","eng")){
@@ -40,7 +44,7 @@ internal object FrameTools {
         }
         val api=TessBaseAPI()
         try {
-            check(api.init(context.noBackupFilesDir.path,"chi_sim+eng")) {"无法初始化离线识别"}
+            check(api.init(context.noBackupFilesDir.path,"chi_sim+eng",TessBaseAPI.OEM_LSTM_ONLY)) {"无法初始化离线识别"}
             return images.joinToString("\n\n"){ bytes->
                 val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size)?:error("图片不可用")
                 try{

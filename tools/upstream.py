@@ -1,8 +1,9 @@
 """Materialize pinned sources without running any upstream build script."""
 from pathlib import Path
-import sys,zipfile,hashlib,re,concurrent.futures,requests,os
+import json,sys,zipfile,hashlib,re,concurrent.futures,requests,os
 root=Path(__file__).resolve().parents[1]
 os.chdir(root)
+locked=json.loads(Path('third_party/locks.json').read_text(encoding="utf8"))
 cache=Path('.work')
 cache.mkdir(exist_ok=True)
 def download(file,url,sha=None):
@@ -10,6 +11,7 @@ def download(file,url,sha=None):
         r=requests.get(url,timeout=180)
         r.raise_for_status()
         file.write_bytes(r.content)
+    sha=sha or locked[file.as_posix()]
     if sha and hashlib.sha256(file.read_bytes()).hexdigest()!=sha:
         raise ValueError(file)
     return file
@@ -33,7 +35,7 @@ if '--import' in sys.argv:
     for n in ['LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','dictionaries/SOURCE_LOCK.md','third_party/librime/SOURCE_LOCK.md']:
         write(n if n in ['LICENSE','NOTICE'] else 'third_party/vertick/'+n,z.read(prefix+n))
     p='app/src/main/'
-    for n in ['java/com/osfans/trime/core/RimeNative.kt','jniLibs/arm64-v8a/librime_jni.so','assets/english/en.dict.yaml']:
+    for n in ['java/com/osfans/trime/core/RimeNative.kt','assets/english/en.dict.yaml']:
         write('keyboard/src/main/'+n,z.read(prefix+p+n))
     for n in ['default.yaml','weike_pinyin.schema.yaml','weike_pinyin.prism.bin','weike_pinyin.reverse.bin','weike_pinyin.table.bin.zip']:
         data=z.read(prefix+p+'assets/rime/prebuilt/'+n)

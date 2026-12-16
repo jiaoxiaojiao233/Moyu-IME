@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import org.json.JSONArray
 
@@ -27,21 +28,27 @@ data class Profile(
             j.optDouble("temp").takeIf { it.isFinite() })
     }
 }
-
 class Settings(context: Context) {
     private val store = context.applicationContext.storage
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    val data = store.data.map { p -> p.asMap().mapKeys { it.key.name }.mapValues { it.value.toString() } }
-        .catch { emit(emptyMap()) }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
+    private val loaded = CompletableDeferred<Unit>()
+    private val updates = kotlinx.coroutines.sync.Mutex()
+    private val state = MutableStateFlow<Map<String,String>>(emptyMap())
+    val data = state.asStateFlow()
+    suspend fun awaitReady() { loaded.await() }
+    init { scope.launch { store.data.map { p -> p.asMap().mapKeys { it.key.name }.mapValues { it.value.toString() } }
+        .catch { emit(emptyMap()) }.collect { state.value=it; loaded.complete(Unit) } } }
     operator fun get(key: String, default: String = "") = data.value[key] ?: default
     fun int(key: String, default: Int) = get(key).toIntOrNull() ?: default
     fun flag(key: String, default: Boolean = false) = get(key).toBooleanStrictOrNull() ?: default
-    fun set(key: String, value: Any) { scope.launch { update(mapOf(key to value.toString())) } }
+    fun set(key: String, value: Any) { scope.launch(start=CoroutineStart.UNDISPATCHED) { try {update(mapOf(key to value.toString()))} catch(_:java.io.IOException){} } }
     suspend fun update(values: Map<String,String>) {
+        updates.withLock {
         val snapshot = store.edit { p ->
             values.forEach { (k,v) -> p[stringPreferencesKey(k)] = v }
         }
         data.first { d -> values.all { (k,_) -> d[k] == snapshot[stringPreferencesKey(k)] } }
+        }
     }
     fun profiles(): List<Profile> = runCatching {
         val a = JSONArray(get("profiles","[]"))

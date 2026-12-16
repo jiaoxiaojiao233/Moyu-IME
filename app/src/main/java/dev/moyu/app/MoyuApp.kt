@@ -12,19 +12,20 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.security.MessageDigest
 
-class MoyuApp:Application(),AppServices {
-    override val assistant by lazy { Coordinator(this) }
+open class MoyuApp:Application(),AppServices {
+    protected open fun client()=ChatClient()
+    override val assistant by lazy { Coordinator(this, ::client) }
 }
 
 internal fun digest(text:String)=MessageDigest.getInstance("SHA-256")
     .digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
 fun Context.notice(s:String)=Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
-class Coordinator(private val app:Application):Assistant {
+class Coordinator(private val app:Application, factory:()->ChatClient):Assistant {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     override val config=Settings(app)
     val secrets by lazy { SecureSecretStore(app) }
-    private val client by lazy { ChatClient() }
+    private val client by lazy(factory)
     private val current=MutableStateFlow(AnswerState())
     override val state=current.asStateFlow()
     private var seq=0L
@@ -102,6 +103,7 @@ class Coordinator(private val app:Application):Assistant {
             q.follow->history.toList()
             else->emptyList()
         }
+        if(turns.sumOf {t->t.input.images.sumOf {it.size}}+q.images.sumOf {it.size}>16777216) return error("图片总量过大，请开启新会话")
         val visual=q.images.isNotEmpty() || turns.any {it.input.images.isNotEmpty()}
         val profile=if(visual) config.active(true) else selected()
         if(profile==null)return error(if(visual)"请配置视觉模型" else "请配置文本模型")
@@ -214,11 +216,12 @@ class Coordinator(private val app:Application):Assistant {
         }
         try {
             app.startActivity(Intent(app,CaptureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("receiver",receiver).putExtra("ocr",ocr).putExtra("backend",config["backend","Shizuku"])
+                .putExtra("receiver",receiver.remoteHandle()).putExtra("ocr",ocr).putExtra("backend",config["backend","Shizuku"])
                 .putExtra("multi",config.flag("multi")).putExtra("direct",config.flag("direct"))
                 .putExtra("edge",config.int("edge",2048)))
         } catch(_:Exception){cancel();error("无法打开截图，请检查悬浮权限")}
     }
+    suspend fun models(profile:Profile,key:String)=client.models(profile,key)
     suspend fun test(profile:Profile,key:String):String {
         val raw=client.run(profile,key,QuestionInput("仅回答 OK"),test=true)
         return if(profile.format=="text" || Answers.decide(raw).valid) "连接成功" else "已连接，但未返回规定格式"

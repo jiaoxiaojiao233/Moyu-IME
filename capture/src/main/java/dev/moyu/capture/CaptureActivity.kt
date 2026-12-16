@@ -1,6 +1,7 @@
 package dev.moyu.capture
 
 import android.app.*
+import dev.moyu.core.remoteHandle
 import android.content.*
 import android.graphics.*
 import android.media.projection.MediaProjectionManager
@@ -19,17 +20,42 @@ class CaptureActivity:Activity() {
     private var keep=false
     private var preview:CropView?=null
     private var busy=false
+    private val test get()=intent.getBooleanExtra("diagnostic",false)
     private val direct get()=intent.getBooleanExtra("direct",false)
     private val local get()=intent.getBooleanExtra("ocr",true)
-    private val multi get()=intent.getBooleanExtra("multi",false)
+    private val multi get()=!test && intent.getBooleanExtra("multi",false)
     private val requestControl=object:ResultReceiver(Handler(Looper.getMainLooper())){
         override fun onReceiveResult(code:Int,b:Bundle?){if(!sent)end("已取消")}
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        if(savedInstanceState!=null || result==null){finish();return}
-        result?.send(10,Bundle().apply {putParcelable("cancel",requestControl)})
+        if(savedInstanceState!=null || (result==null && !test)){finish();return}
+        result?.send(10,Bundle().apply {putParcelable("cancel",requestControl.remoteHandle())})
         window.setBackgroundDrawableResource(android.R.color.transparent)
+        if(test){
+            val page=LinearLayout(this).apply {
+                orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
+                setBackgroundColor(Color.WHITE)
+            }
+            page.addView(TextView(this).apply {
+                setTextColor(Color.BLACK);textSize=22f;gravity=Gravity.CENTER
+                text="墨语截图测试\n请选择正确答案\nA. 12   B. 34   C. 56   D. 78"
+            })
+            val method=intent.getStringExtra("backend")
+            page.addView(Button(this).apply {
+                text="用 $method 截取测试页"
+                setOnClickListener { if(!busy)begin() }
+            })
+            page.addView(TextView(this).apply {
+                setTextColor(Color.DKGRAY);gravity=Gravity.CENTER
+                text="仅本机预览，不发送、不保存。\n全屏截图可能包含通知，请先收起。"
+            })
+            setContentView(page)
+            return
+        }
+        begin()
+    }
+    private fun begin(){
         val method=intent.getStringExtra("backend")
         if(!multi || Holding.method!=method || Holding.local!=local) Holding.clear()
         Holding.method=method;Holding.local=local
@@ -79,7 +105,7 @@ class CaptureActivity:Activity() {
         val bitmap=backend!!.capture()
         if(!multi || backend is ShizukuBackend) {backend?.close();backend=null}
         check(FrameTools.valid(bitmap)){"画面为空、受保护或当前不可用"}
-        if(direct && !multi) {
+        if(direct && !multi && !test) {
             add(bitmap,Rect(0,0,bitmap.width,bitmap.height))
             deliver()
         }else show(bitmap)
@@ -99,7 +125,7 @@ class CaptureActivity:Activity() {
         layout.addView(crop,LinearLayout.LayoutParams(-1,0,1f))
         val list=LinearLayout(this)
         fun listPages(){
-            header.text="拖动框选，轻点恢复全图 · "+(if(local)"仅发送 OCR 文字" else "发送图片")+" · 已存 "+Holding.pages.size+" 张"
+            header.text=if(test) "已获取有效单帧 · 仅本机测试" else "拖动框选，轻点恢复全图 · "+(if(local)"仅发送 OCR 文字" else "发送图片")+" · 已存 "+Holding.pages.size+" 张"
             list.removeAllViews()
             Holding.pages.forEachIndexed { i,_->
                 list.addView(Button(this).apply {text="第 "+(i+1)+" 张 ↑";setOnClickListener {
@@ -113,7 +139,14 @@ class CaptureActivity:Activity() {
         val row=LinearLayout(this)
         fun action(label:String,cb:()->Unit){row.addView(Button(this).apply {text=label;setOnClickListener {cb()}})}
         action("取消"){end("已取消")}
-        action("提交"){runTask {
+        if(test) action("测试离线识别"){runTask {
+            header.text="正在识别测试页…"
+            add(bitmap,crop.region())
+            val pages=Holding.pages.toList()
+            Holding.pages.clear()
+            val text=withContext(Dispatchers.Default){FrameTools.ocr(applicationContext,pages)}
+            header.text="本地结果 · "+text.take(100)
+        }} else action("提交"){runTask {
             add(bitmap,crop.region());header.text="正在处理…";deliver()
         }}
         if(multi){
@@ -165,6 +198,7 @@ class CaptureActivity:Activity() {
     private fun end(message:String){
         if(sent)return
         sent=true
+        if(test) Toast.makeText(this,message,Toast.LENGTH_LONG).show()
         result?.send(0,Bundle().apply {putString("error",message)})
         finish()
     }

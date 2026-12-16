@@ -16,8 +16,8 @@ import kotlin.coroutines.resumeWithException
 class ChatFailure(message:String):IOException(message)
 data class Turn(val input:QuestionInput,val response:String)
 
-class ChatClient(private val allowTestHttp:Boolean=false) {
-    private val client=OkHttpClient.Builder().connectTimeout(10,TimeUnit.SECONDS)
+class ChatClient(private val allowTestHttp:Boolean=false, interceptor:Interceptor?=null) {
+    private val client=OkHttpClient.Builder().apply { interceptor?.let { addInterceptor(it) } }.connectTimeout(10,TimeUnit.SECONDS)
         .readTimeout(45,TimeUnit.SECONDS).writeTimeout(45,TimeUnit.SECONDS)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
 
@@ -83,6 +83,35 @@ class ChatClient(private val allowTestHttp:Boolean=false) {
                 })
             }
         } finally {watchdog.cancel()}
+    }
+
+    suspend fun models(profile:Profile,key:String):List<String> = withContext(Dispatchers.IO) {
+        val base=profile.base.trimEnd('/').removeSuffix("/chat/completions")
+        val request=Request.Builder().url("$base/models").header("Authorization","Bearer $key").build()
+        require(request.url.isHttps || allowTestHttp && request.url.host=="localhost")
+        require(request.url.username.isEmpty() && request.url.password.isEmpty() && request.url.query==null)
+        val call=client.newCall(request)
+        call.timeout().timeout(20,TimeUnit.SECONDS)
+        suspendCancellableCoroutine { c->
+            c.invokeOnCancellation { call.cancel() }
+            call.enqueue(object:Callback {
+                override fun onFailure(call:Call,e:IOException){c.resumeWithException(e)}
+                override fun onResponse(call:Call,response:Response) {
+                    try {
+                        val names=response.use {
+                            if(!it.isSuccessful)throw ChatFailure("无法获取列表，可手动填写模型 ID")
+                            val src=requireNotNull(it.body).source()
+                            require(!src.request(2_097_153))
+                            Json.parseToJsonElement(src.readUtf8()).jsonObject.getValue("data")
+                                .jsonArray.mapNotNull { model-> model.jsonObject["id"]?.jsonPrimitive?.contentOrNull }
+                                .filter { name->name.length in 1..256 && name.none {ch->ch.isISOControl()} }
+                                .distinct().sorted().take(1000)
+                        }
+                        c.resume(names)
+                    }catch(e:Exception){c.resumeWithException(e)}
+                }
+            })
+        }
     }
 
     private fun parse(response:Response,progress:(String)->Unit):String {

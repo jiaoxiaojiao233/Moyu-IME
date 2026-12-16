@@ -46,6 +46,8 @@ class LocalEditorTarget(private val render:(String,Int)->Unit): EditorTarget {
 
 class HostEditorTarget(private val ic:InputConnection, private val action:Int,
                        private val privateField:Boolean, private val valid:()->Boolean): EditorTarget {
+    fun setWord(text:String) { if(valid()) ic.setComposingText(text,1) }
+    fun endWord() { if(valid()) ic.finishComposingText() }
     private fun key(k:Int) {
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN,k))
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP,k))

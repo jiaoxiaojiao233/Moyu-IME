@@ -17,7 +17,14 @@ class KeyboardView(ctx: Context, private val pressed:(String)->Unit):View(ctx) {
     var heightDp=224
     private val d=resources.displayMetrics.density
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign=Paint.Align.CENTER }
-    private val targets=ArrayList<Pair<RectF,String>>()
+    private val controls=setOf("中/英","⇧","⌫","123","ABC","符")
+    private data class Key(val touch:RectF,val key:String,val face:RectF)
+    private val targets=ArrayList<Key>(42)
+    private var layoutLayer:Layer?=null
+    private var layoutExtra=""
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int) {
+        layoutLayer=null
+    }
     private var held:String?=null
     private val repeat=object:Runnable {
         override fun run() {
@@ -32,6 +39,32 @@ class KeyboardView(ctx: Context, private val pressed:(String)->Unit):View(ctx) {
         val bg=if(dark) 0xff171f24 else 0xffe5ebed
         c.drawColor(bg.toInt())
         val unit=height/4f
+        if(layoutLayer!=layer || layoutExtra!=extra) rebuild(unit)
+        for(i in targets.indices) {
+            val (_,key,r)=targets[i]
+            paint.color=when {
+                held==key -> 0xff70beab
+                key=="⏎" || key=="⇧" && shifted -> 0xff137263
+                key in controls -> if(dark) 0xff445357 else 0xffc7d6d9
+                dark->0xff2c363b
+                else->0xffffffff
+            }.toInt()
+            c.drawRoundRect(r,7*d,7*d,paint)
+            paint.color=if(dark || key=="⏎" || key=="⇧"&&shifted) Color.WHITE else 0xff12292d.toInt()
+            val label=when(key) {
+                "⏎" -> enter
+                "⇧" -> if(caps) "⇪" else key
+                "中/英" -> if(layer==Layer.CN) "英" else "中"
+                else -> if(shifted) key.uppercase() else key
+            }
+            paint.textSize=min(if(label.length==1) 21*d else 15*d,unit*.47f)
+            if(paint.measureText(label)>r.width()-4*d) paint.textSize*=max(.5f,(r.width()-4*d)/paint.measureText(label))
+            c.drawText(label,r.centerX(),r.centerY()-(paint.descent()+paint.ascent())/2,paint)
+        }
+    }
+    private fun rebuild(unit:Float) {
+        layoutLayer=layer
+        layoutExtra=extra
         targets.clear()
         fun row(i:Int,values:List<String>,inset:Float=0f,weights:List<Float> = List(values.size){1f}) {
             val step=(width-2*inset)/weights.sum()
@@ -39,26 +72,8 @@ class KeyboardView(ctx: Context, private val pressed:(String)->Unit):View(ctx) {
             for((j,key) in values.withIndex()) {
                 val right=x+step*weights[j]
                 val r=RectF(x,unit*i,right,unit*(i+1))
-                targets.add(RectF(r) to key)
+                targets.add(Key(RectF(r),key,r))
                 r.inset(min(2.5f*d,r.width()*.07f),min(3*d,unit*.07f))
-                paint.color=when {
-                    held==key -> 0xff70beab
-                    key=="⏎" || key=="⇧" && shifted -> 0xff137263
-                    key in listOf("中/英","⇧","⌫","123","ABC","符") -> if(dark) 0xff445357 else 0xffc7d6d9
-                    dark->0xff2c363b
-                    else->0xffffffff
-                }.toInt()
-                c.drawRoundRect(r,7*d,7*d,paint)
-                paint.color=if(dark || key=="⏎" || key=="⇧"&&shifted) Color.WHITE else 0xff12292d.toInt()
-                val label=when(key) {
-                    "⏎" -> enter
-                    "⇧" -> if(caps) "⇪" else key
-                    "中/英" -> if(layer==Layer.CN) "英" else "中"
-                    else -> if(shifted) key.uppercase() else key
-                }
-                paint.textSize=min(if(label.length==1) 21*d else 15*d,unit*.47f)
-                if(paint.measureText(label)>r.width()-4*d) paint.textSize*=max(.5f,(r.width()-4*d)/paint.measureText(label))
-                c.drawText(label,r.centerX(),r.centerY()-(paint.descent()+paint.ascent())/2,paint)
                 x=right
             }
         }
@@ -89,7 +104,7 @@ class KeyboardView(ctx: Context, private val pressed:(String)->Unit):View(ctx) {
         }
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
-        val hit=targets.firstOrNull {it.first.contains(e.x,e.y)}?.second
+        val hit=targets.firstOrNull {it.touch.contains(e.x,e.y)}?.key
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 held=hit

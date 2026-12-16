@@ -1,0 +1,19 @@
+import groovy.json.JsonOutput
+
+tasks.register('inventory') {
+    doLast {
+        def output = rootProject.file('release')
+        output.mkdirs()
+        def components = configurations.releaseRuntimeClasspath.incoming.resolutionResult.allComponents
+            .collect { it.id }.findAll { it instanceof ModuleComponentIdentifier }
+            .sort { it.displayName }.collect { c ->
+                [type:"library",group:c.group,name:c.module,version:c.version,
+                purl:"pkg:maven/${c.group}/${c.module}@${c.version}"]
+            }
+        def sbom = [bomFormat:"CycloneDX",specVersion:"1.5",version:1,
+            metadata:[component:[type:"application",name:"dev.moyu.ime",version:android.defaultConfig.versionName]],
+            components:components]
+        new File(output,"SBOM.json").setText(JsonOutput.prettyPrint(JsonOutput.toJson(sbom)),"UTF-8")
+        new File(output,"artifacts.txt").setText(layout.buildDirectory.get().asFile.absolutePath,"UTF-8")
+    }
+}

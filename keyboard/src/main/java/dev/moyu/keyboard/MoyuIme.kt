@@ -49,6 +49,8 @@ class MoyuIme:InputMethodService() {
         scope.launch {
             ready=PinyinEngine.start(applicationContext)
             paintState()
+        }
+        scope.launch {
             for((stamp,event) in events) {
                 if(stamp!=session.token()) continue
                 try { handle(stamp,event) }
@@ -82,7 +84,13 @@ class MoyuIme:InputMethodService() {
     }
     override fun onCreateInputView():View {
         board=KeyboardView(this,::enqueue)
-        root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+        root=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            // The IME decor consumes navigation insets before dispatch to our input view.
+            setPadding(0,0,0,px(48))
+            setOnApplyWindowInsetsListener { _, insets -> syncNavigationSpace();insets }
+            post { syncNavigationSpace() }
+        }
         panel=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         answer=label(15f)
         question=label(17f).apply { maxLines=2 }
@@ -91,11 +99,11 @@ class MoyuIme:InputMethodService() {
         actions.control("复制"){ assistant.copy() }
         actions.control("插入"){
             val s=assistant.state.value
-            if(localMode && s.complete && s.request==insertedFor && hostToken==hostId){
-                host?.commit(s.text); toggle()
+            if(localMode && s.complete && insertedFor>0 && s.request==insertedFor && hostToken==hostId){
+                host?.commit(s.text); insertedFor=0; toggle()
             } else Toast.makeText(this,"当前输入框没有可插入的完整回答",Toast.LENGTH_SHORT).show()
         }
-        actions.control("重试"){ insertedFor=assistant.retry() }
+        actions.control("重试"){ if(insertedFor>0 && hostToken==hostId) insertedFor=assistant.retry() else assistant.open("result") }
         actions.control("停止"){ assistant.cancel() }
         actions.control("清空"){ assistant.clear();local.clear();reset();paintState() }
         panel.addView(HorizontalScrollView(this).apply { addView(actions) })
@@ -113,9 +121,18 @@ class MoyuIme:InputMethodService() {
         paintState()
         return root
     }
+    private fun syncNavigationSpace(){
+        if(!::root.isInitialized)return
+        val bars=WindowInsets.Type.navigationBars()
+        val actual=root.rootWindowInsets?.getInsetsIgnoringVisibility(bars)?.bottom?:0
+        val metrics=getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
+        val bottom=maxOf(actual,metrics.getInsetsIgnoringVisibility(bars).bottom,px(32))
+        if(root.paddingBottom!=bottom)root.setPadding(0,0,0,bottom)
+    }
     private fun landscape()=resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
     override fun onStartInput(attribute:EditorInfo?,restarting:Boolean) {
         super.onStartInput(attribute,restarting)
+        window.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         hostId++
         val id=hostId
         field=Field.parse(attribute?.inputType?:1,attribute?.imeOptions?:0)
@@ -123,16 +140,18 @@ class MoyuIme:InputMethodService() {
             hostId==id && ic===currentInputConnection
         } }
         localMode=false;local.clear();reset()
-        language=if(field.layer==Layer.EN) Layer.EN else Layer.CN
+        language=if(field.password || field.layer==Layer.EN) Layer.EN else Layer.CN
         layer=field.layer
         paintState()
     }
     override fun onFinishInputView(finishingInput:Boolean) {
+        window.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         reset();local.clear();localMode=false;session.switch(null)
         super.onFinishInputView(finishingInput)
     }
     override fun onStartInputView(info:EditorInfo?,restarting:Boolean) {
         super.onStartInputView(info,restarting)
+        syncNavigationSpace()
         reset();paintState()
     }
     override fun onFinishInput() {
@@ -149,9 +168,12 @@ class MoyuIme:InputMethodService() {
     }
     private fun toggle() {
         if(field.sensitive) return
+        if(!localMode) host?.endWord()
         localMode=!localMode
+        if(localMode) window.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if(localMode) {
-            hostToken=hostId
+            hostToken=hostId;insertedFor=0
             answer.text=assistant.state.value.text.ifBlank { "问题只在此处编辑" }
             model.text=assistant.config.active()?.model?.take(12)?:"模型"
         }
@@ -167,8 +189,13 @@ class MoyuIme:InputMethodService() {
             "深色"->true;"浅色"->false
             else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK==Configuration.UI_MODE_NIGHT_YES
         }
+        val nav=WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.window?.insetsController?.let { c->
+            if((c.systemBarsAppearance and nav!=0)==board.dark)
+                c.setSystemBarsAppearance(if(board.dark)0 else nav,nav)
+        }
         board.vibrate=cfg.flag("vibrate",true)
-        val h=cfg.int("height",224).coerceIn(160,300)
+        val h=if(localMode && landscape()) 115 else cfg.int("height",224).coerceIn(160,300)
         if(board.heightDp!=h){board.heightDp=h;board.requestLayout()}
         root.setBackgroundColor(if(board.dark) 0xff171f24.toInt() else 0xffe5ebed.toInt())
         question.setTextColor(ink);answer.setTextColor(ink)
@@ -177,7 +204,7 @@ class MoyuIme:InputMethodService() {
         board.extra=if(localMode) "" else field.extra
         board.invalidate()
         toolbar.removeAllViews()
-        if(!field.sensitive) toolbar.control(if(localMode) "返回" else "AI",::toggle)
+        if(!field.sensitive) toolbar.control(if(localMode) "返回" else "AI") {enqueue("mode")}
         val state=composition
         if(state.raw.isNotEmpty()) {
             toolbar.control(state.display) {enqueue("raw")}
@@ -188,7 +215,10 @@ class MoyuIme:InputMethodService() {
             if(!ready && layer==Layer.CN) toolbar.control("拼音未就绪 · 英文可用"){enqueue("中/英")}
             toolbar.control("←"){enqueue("left")}
             toolbar.control("→"){enqueue("right")}
-            if(!field.sensitive && !localMode) toolbar.control("剪贴提问"){assistant.askClipboard()}
+            if(!field.sensitive && !localMode) toolbar.control("剪贴提问"){
+                assistant.askClipboard()
+                if(assistant.state.value.busy) assistant.open("result")
+            }
             toolbar.control("切换"){getSystemService(InputMethodManager::class.java).showInputMethodPicker()}
             toolbar.control("收起"){requestHideSelf(0)}
         }
@@ -206,15 +236,17 @@ class MoyuIme:InputMethodService() {
             val current=composition
             if(current.raw.isEmpty()) return
             if(english.isNotEmpty()){
-                target.commit(english);english="";composition=Composition();return
+                if(localMode) target.commit(english) else host?.endWord()
+                english="";composition=Composition();return
             }
             val selected=if(!raw && current.words.isNotEmpty())
                 PinyinEngine.run(engine,pick=current.offset to current.words.first()) else null
             if(stamp!=session.token()) return
-            target.commit(selected?.output?.ifEmpty {current.raw}?:current.raw)
+            target.commit(selected?.output?.ifEmpty {selected.preview.ifBlank {current.raw}}?:current.raw)
             accept(PinyinEngine.run(engine,reset=true))
         }
         when {
+            k=="mode" -> toggle()
             k=="⌫" -> when {
                 english.isNotEmpty()-> englishUpdate(english.dropLast(1),stamp)
                 composition.raw.isNotEmpty()-> accept(PinyinEngine.run(engine,"\b"))
@@ -255,7 +287,7 @@ class MoyuIme:InputMethodService() {
                     "123"->layer=Layer.NUMBER
                     "符"->layer=Layer.SYMBOL
                     "ABC"->layer=language
-                    "中/英"->{ language=if(cn) Layer.EN else Layer.CN; layer=language }
+                    "中/英"->{ language=if(cn || field.password) Layer.EN else Layer.CN; layer=language }
                     "left","right"->target.move(if(k=="left")-1 else 1)
                     "空格"->if(!cn || !composing) target.commit(" ")
                     "⏎"->if(!cn || !composing) target.enter()
@@ -266,6 +298,7 @@ class MoyuIme:InputMethodService() {
         if(stamp==session.token()) paintState()
     }
     private suspend fun englishUpdate(s:String,stamp:Long) {
+        if(!localMode && stamp==session.token()) host?.setWord(s)
         val words=if(s.isEmpty()) emptyList() else PinyinEngine.suggest(applicationContext,s.lowercase())
         if(stamp==session.token()){english=s;composition=Composition(s,s,words)}
     }

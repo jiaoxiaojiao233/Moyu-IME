@@ -9,7 +9,7 @@ import java.util.zip.ZipInputStream
 import kotlinx.coroutines.*
 
 data class Composition(val raw:String="",val display:String="",val words:List<String> = emptyList(),
-                       val output:String="",val offset:Int=0)
+                       val output:String="",val offset:Int=0,val preview:String="")
 
 internal object PinyinEngine {
     private val serial=Executors.newSingleThreadExecutor { Thread(it,"moyu-pinyin") }.asCoroutineDispatcher()
@@ -67,7 +67,7 @@ internal object PinyinEngine {
             lines.map { it.substringBefore('\t').trim().lowercase() }.filter { word.matches(it) }.distinct().sorted().toList()
         }
         val i=english.binarySearch(prefix).let { if(it<0) -it-1 else it }
-        english.asSequence().drop(i).takeWhile { it.startsWith(prefix) }.take(8).toList()
+        english.subList(i,english.size).asSequence().takeWhile { it.startsWith(prefix) }.take(8).toList()
     }
     suspend fun run(id:Long, keys:String="", pick:Pair<Int,String>?=null, offset:Int=0, reset:Boolean=false) = withContext(serial) {
         check(ready)
@@ -89,6 +89,6 @@ internal object PinyinEngine {
         }
         val context=Rime.getRimeContext()
         val words=if(context.input.isEmpty()) emptyList() else Rime.getRimeCandidates(offset,9).map { it.text }
-        Composition(context.input,context.composition.preedit.orEmpty().ifEmpty {context.input},words,output.toString(),offset)
+        Composition(context.input,context.composition.preedit.orEmpty().ifEmpty {context.input},words,output.toString(),offset,context.composition.commitTextPreview.orEmpty())
     }
 }
