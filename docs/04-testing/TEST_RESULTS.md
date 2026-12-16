@@ -16,6 +16,10 @@
 |OCR 入口|API 37 原生 x86_64 测试包 scan 路径，Shizuku 截图 → 本机 OCR → 一次拦截请求，无 JPEG data URL。|
 |安全约束|无真实模型密钥、未请求付费服务。未对真实软件执行隐私内容采集。只做代码和清单审查，未完成网络抓包、受保护窗口与留存全矩阵。|
 
+## 归档重建
+
+签名包内记录业务代码提交 58f2366。源码归档的 Git HEAD 包含其后的测试脚本和文档。将源码 ZIP 解压到独立目录，在本机已有 JDK、SDK、签名文件和 Gradle 缓存条件下运行 gradlew.bat --offline testDebugUnitTest :app:assembleRelease。比较两个 APK 内所有解压条目，差异仅为 META-INF/version-control-info.textproto（归档没有 .git）及 assets/notices.txt 的 CRLF/LF。代码及原生库内容相同，整包 SHA-256 不同。没有独立机器上的可复现性结论。
+
 ## 调试中出现的失败
 
 API 35 测试进程重启时曾出现 PHASE_SERVER_WAIT_IME，先切换独立 Release，等测试宿主获得焦点再选回 Debug 后，tools/emulator.ps1 完整重测通过。首轮 MockWebServer 主机名与仅测试允许的 localhost 不符，修正测试 URL。跨进程匿名 ResultReceiver 曾导致 BadParcelableException，改用框架基类句柄后链路重测通过。初次自动化测试误将另一进程的视图当作本进程视图，后改为仅测试 APK 内的 UiAutomation 操作本应用的合成页。设备权限通过标准系统对话框处理。
