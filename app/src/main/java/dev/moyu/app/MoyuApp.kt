@@ -5,6 +5,8 @@ import android.content.*
 import android.os.*
 import android.widget.Toast
 import dev.moyu.ai.*
+import dev.moyu.capture.CaptureActivity
+import java.io.DataInputStream
 import dev.moyu.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -45,6 +47,7 @@ class Coordinator(private val app:Application):Assistant {
     }
     override fun cancel(){
         seq++;active?.cancel();active=null
+        control?.send(0,null);control=null
         if(current.value.busy) current.value=AnswerState("已取消","取消")
     }
     private fun error(s:String):Long {
@@ -152,7 +155,70 @@ class Coordinator(private val app:Application):Assistant {
         }
         return id
     }
-    override fun capture() { app.notice("截图服务正在准备") }
+    private var control:ResultReceiver?=null
+    override fun capture() {
+        if(current.value.busy){app.notice("请先结束当前请求");return}
+        if(!config.flag("consent")){error("请先确认模型发送说明");return}
+        val id=++seq
+        val ocr=config.flag("ocr",true)
+        val profile=if(ocr)selected() else config.active(true)
+        if(profile==null){error(if(ocr)"请设置文本模型" else "请设置视觉模型");return}
+        current.value=AnswerState("准备截图","截图",true,request=id)
+        active=scope.launch {
+            delay(120000)
+            if(seq==id){this@Coordinator.cancel();error("截图超时，已停止")}
+        }
+        val receiver=object:ResultReceiver(Handler(Looper.getMainLooper())){
+            override fun onReceiveResult(code:Int,b:Bundle?){
+                val fd=b?.getParcelable("pipe",ParcelFileDescriptor::class.java)
+                if(seq!=id){
+                    fd?.close();b?.getParcelable("cancel",ResultReceiver::class.java)?.send(0,null);return
+                }
+                when(code){
+                    10->control=b?.getParcelable("cancel",ResultReceiver::class.java)
+                    11->current.value=current.value.copy(text=b?.getString("status").orEmpty())
+                    0->{
+                        active?.cancel();control=null;seq++
+                        val message=b?.getString("error")?:"截图已停止"
+                        current.value=AnswerState(message,if(message.startsWith("已暂存")) "+" else "AI")
+                        app.notice(message)
+                    }
+                    1,2->{
+                        if(fd==null)return
+                        active?.cancel()
+                        active=scope.launch {
+                            try {
+                                val blobs=withContext(Dispatchers.IO){
+                                    DataInputStream(ParcelFileDescriptor.AutoCloseInputStream(fd).buffered()).use { stream->
+                                        var remaining=16777216
+                                        val count=stream.readInt()
+                                        require(count in 1..5)
+                                        List(count){
+                                            val len=stream.readInt()
+                                            require(len in 1..remaining);remaining-=len
+                                            ByteArray(len).also {stream.readFully(it)}
+                                        }
+                                    }
+                                }
+                                if(seq!=id)return@launch
+                                control=null
+                                check((code==1)==ocr && profile==(if(ocr)selected() else config.active(true)))
+                                current.value=AnswerState()
+                                submit(if(ocr) QuestionInput(blobs.single().decodeToString())
+                                    else QuestionInput("请按图片顺序回答其中的问题。",blobs))
+                            } catch(_:Exception) {if(seq==id)error("截图传输中断或配置变化，未发送")}
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            app.startActivity(Intent(app,CaptureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("receiver",receiver).putExtra("ocr",ocr).putExtra("backend",config["backend","Shizuku"])
+                .putExtra("multi",config.flag("multi")).putExtra("direct",config.flag("direct"))
+                .putExtra("edge",config.int("edge",2048)))
+        } catch(_:Exception){cancel();error("无法打开截图，请检查悬浮权限")}
+    }
     suspend fun test(profile:Profile,key:String):String {
         val raw=client.run(profile,key,QuestionInput("仅回答 OK"),test=true)
         return if(profile.format=="text" || Answers.decide(raw).valid) "连接成功" else "已连接，但未返回规定格式"

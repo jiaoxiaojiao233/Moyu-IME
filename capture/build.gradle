@@ -18,3 +18,11 @@ dependencies {
     compileOnly files('libs/tesseract4android-4.9.0.aar')
     testImplementation 'junit:junit:4.13.2'
 }
+// aidl.exe writes a GBK depfile when the checkout has Chinese characters.
+def localAidl = layout.buildDirectory.dir('generated/moyuAidl')
+def stageAidl = tasks.register('stageAidl', Sync) {
+    from 'src/main/aidl'
+    into localAidl
+}
+android.sourceSets.main.aidl.setSrcDirs([localAidl])
+tasks.matching { it.name.startsWith("compile") && it.name.endsWith("Aidl") }.configureEach { dependsOn stageAidl }
