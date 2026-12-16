@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][ValidatePattern('^emulator-\d+$')][string]$Serial,
-    [ValidateSet('ime','shizuku','projection','chain','scan','ocr','panel','qa','engine','keyboard','settings','touch')][string]$Check='ime'
+    [ValidateSet('ime','shizuku','projection','chain','scan','ocr','panel','qa','engine','keyboard','settings','touch','focus')][string]$Check='ime'
 )
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)

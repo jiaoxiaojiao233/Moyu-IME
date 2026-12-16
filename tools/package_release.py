@@ -1,4 +1,4 @@
-"""Package a signed alpha03 from committed input-method sources.
+"""Package a signed beta01 from committed input-method sources.
 
 The unrelated, pre-existing probe workspace is deliberately never archived.
 """
@@ -52,13 +52,13 @@ def require_committed_business():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', default='release/alpha03')
+    parser.add_argument('--output', default='release/beta01')
     args = parser.parse_args()
     release = (ROOT / args.output).resolve()
     release_root = (ROOT / 'release').resolve()
     if not release.is_relative_to(release_root) or release == release_root:
         sys.exit('Output must be a version directory under release/')
-    if release.parts[len(release_root.parts)] in ('alpha01', 'alpha02'):
+    if release.parts[len(release_root.parts)] in ('alpha01', 'alpha02', 'alpha03'):
         sys.exit('Historical release directories must remain unchanged')
     require_committed_business()
     head = run('git', 'rev-parse', 'HEAD').strip()

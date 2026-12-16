@@ -18,7 +18,7 @@ foreach($module in @('app','core','keyboard','ai','capture','overlay')) {
     $releaseTasks+=":${module}:lintDebug"
 }
 $releaseTasks+=@(':app:assembleDebugAndroidTest',':app:assembleDebug',':app:assembleRelease',':app:inventory')
-& .\gradlew.bat @releaseTasks '-PreleaseDir=release/alpha03'
+& .\gradlew.bat @releaseTasks '-PreleaseDir=release/beta01'
 if ($LASTEXITCODE) {throw 'Build failed'}
-python tools/package_release.py --output release/alpha03
+python tools/package_release.py --output release/beta01
 if ($LASTEXITCODE) {throw 'Verification or packaging failed'}

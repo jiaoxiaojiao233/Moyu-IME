@@ -15,7 +15,7 @@ import dev.moyu.core.AnswerState
 import dev.moyu.core.Assistant
 import kotlin.math.roundToInt
 
-/** Both windows share the chrome, but only the activity supplies a real EditText. */
+/** Both entry points use the same compact chrome and real editable question field. */
 class AssistantPanel(
     context: Context,
     private val ai: Assistant,
@@ -24,7 +24,8 @@ class AssistantPanel(
     onRetry: () -> Unit,
     onClear: () -> Unit,
     onClose: () -> Unit,
-    onInsert: (() -> Unit)? = null
+    onInsert: (() -> Unit)? = null,
+    onPaste: (() -> Unit)? = null
 ) : LinearLayout(context) {
     companion object { const val EDITOR_OPTION = "dev.moyu.inline_question" }
     private fun dp(n: Int) = (resources.displayMetrics.density * n).roundToInt()
@@ -109,6 +110,9 @@ class AssistantPanel(
             doAfterTextChanged { updateClear() }
         }
         composer.addView(editor, LayoutParams(0, -2, 1f))
+        if(editor is EditText) action(composer,"粘贴") {
+            if(onPaste!=null)onPaste() else editor.onTextContextMenuItem(android.R.id.paste)
+        }
         follow = action(composer, "追问") { onSend(true) }
         ask = action(composer, "提问") { onSend(false) }.apply {
             layoutParams = LayoutParams(dp(60), dp(36)).apply { setMargins(dp(3), dp(4), dp(4), dp(4)) }

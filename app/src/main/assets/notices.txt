@@ -1,4 +1,4 @@
-# 墨语输入法 · 0.1.0-alpha03
+# 墨语输入法 · 0.1.0-beta01
 
 本工程按 GPL-3.0-or-later 提供。保留 Vertick contributors 2026 的著作权及 NOTICE。2026-12-16 修改包名与配置、精简全拼、重写编辑会话、独立问答和截图。
 上游 https://github.com/BurgerK1ng16/Vertick-IME/tree/83fa884584e207f734a781209932c73da0206914 。保留 RimeNative ABI、词表与预构建数据，改编解码器、键盘布局和加密存储。原上游的组件清单仅作溯源。

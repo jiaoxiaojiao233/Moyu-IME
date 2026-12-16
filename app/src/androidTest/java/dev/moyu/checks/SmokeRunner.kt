@@ -73,7 +73,7 @@ class SmokeRunner:Instrumentation() {
             if(mode!="scan"){
                 waitFor("ready"){button("拼音未就绪 · 英文可用")==null && button("AI")!=null}
                 click("AI");waitFor("editing"){button("关闭")!=null}
-                type();waitFor("typed"){button("你好│")!=null}
+                type();waitFor("typed"){question()?.text?.toString()=="你好"}
                 click("提问");verify()
                 check(test.requests.last().contains("你好"))
                 waitFor("actions"){button("追问")!=null && button("重试")!=null && button("插入")!=null}
@@ -135,12 +135,13 @@ class SmokeRunner:Instrumentation() {
     private fun views()=WindowInspector.getGlobalWindowViews().asSequence().flatMap {it.walk()}
     private fun board()=views().filterIsInstance<KeyboardView>().firstOrNull {it.height>0}
     private fun button(s:String)=views().filterIsInstance<TextView>().firstOrNull {it.text.toString()==s}
+    private fun question()=views().filterIsInstance<dev.moyu.keyboard.QuestionEditText>().singleOrNull()
     private fun waitFor(note:String,f:()->Boolean){
         repeat(160){if(ui(f))return;Thread.sleep(40)}
         error(note+" visible="+ui {views().filterIsInstance<TextView>().map {it.text.toString().take(60)}.toList().take(45)}+" boards="+ui {WindowInspector.getGlobalWindowViews().flatMap {v->v.walk().filterIsInstance<KeyboardView>().map {"${it.width}x${it.height}/${it.visibility}"}.toList()}})
     }
     private fun click(s:String)=waitFor("button $s") {views().filterIsInstance<TextView>().firstOrNull {it.text.toString()==s && it.hasOnClickListeners()}?.performClick()==true}
-    private fun type(){
+    private fun compose(){
         for((x,y) in listOf(.70f to .625f,.75f to .125f,.60f to .375f,.10f to .375f,.85f to .125f)){
             ui {
                 val k=checkNotNull(board())
@@ -152,7 +153,53 @@ class SmokeRunner:Instrumentation() {
             }
         }
         waitFor("composition"){button("ni hao")!=null && button("你好")!=null}
-        click("你好")
+    }
+    private fun type(){compose();click("你好")}
+    private fun focusPaste():String {
+        val host=startActivitySync(Intent(targetContext,TestEditor::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as TestEditor
+        val cb=host.getSystemService(ClipboardManager::class.java)
+        try {
+            waitFor("focus test ready"){host.hasWindowFocus() && board()!=null && button("AI")!=null && button("拼音未就绪 · 英文可用")==null}
+            ui {cb.setPrimaryClip(ClipData.newPlainText("synthetic","合成剪贴板😀"))}
+            click("AI")
+            waitFor("real question focus"){question()?.hasFocus()==true && question()?.hasWindowFocus()==true && !host.field.hasWindowFocus()}
+            check(ui {question()!!.text.isEmpty() && host.field.text.toString()=="Host"})
+            click("粘贴");waitFor("explicit paste"){question()?.text?.toString()=="合成剪贴板😀"}
+            ui {cb.setPrimaryClip(ClipData.newPlainText("synthetic","替换"));question()!!.setSelection(0,2)
+                check(question()!!.onTextContextMenuItem(android.R.id.paste))}
+            waitFor("native paste selection"){question()?.text?.toString()=="替换剪贴板😀"}
+            ui {question()!!.setSelection(0,2);check(question()!!.onTextContextMenuItem(android.R.id.copy))
+                check(cb.primaryClip!!.getItemAt(0).text.toString()=="替换")
+                check(question()!!.onTextContextMenuItem(android.R.id.cut))}
+            waitFor("native cut"){question()?.text?.toString()=="剪贴板😀"}
+            click("清空");waitFor("clear question"){question()?.text?.isEmpty()==true}
+            type();waitFor("Chinese question"){question()?.text?.toString()=="你好"}
+            ui {question()!!.setSelection(1);cb.setPrimaryClip(ClipData.newPlainText("synthetic","X"))
+                question()!!.onTextContextMenuItem(android.R.id.paste)}
+            waitFor("middle paste"){question()?.text?.toString()=="你X好"}
+            click("清空");compose();click("粘贴")
+            waitFor("composition then paste exactly once"){question()?.text?.toString()=="你好X"}
+            check(ui {host.field.text.toString()=="Host"})
+            click("关闭");waitFor("host focus restored"){question()==null && host.field.hasWindowFocus() && button("AI")!=null}
+            type();waitFor("host typing restored"){host.field.text.toString()=="Host你好"}
+            repeat(30) {i->
+                click("AI");waitFor("focus round $i"){question()?.hasWindowFocus()==true && !host.field.hasWindowFocus()}
+                check(ui {question()!!.text.isEmpty()})
+                click("关闭");waitFor("restore round $i"){host.field.hasWindowFocus() && button("AI")!=null}
+                check(ui {host.field.text.toString()=="Host你好"})
+            }
+            click("AI");waitFor("before back"){question()?.hasWindowFocus()==true}
+            sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            waitFor("back restores host"){question()==null && host.field.hasWindowFocus() && button("AI")!=null}
+            click("AI");waitFor("before target change"){question()?.hasWindowFocus()==true}
+            val other=startActivitySync(Intent(targetContext,TestEditor::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) as TestEditor
+            try {
+                waitFor("new editor clears question"){other.hasWindowFocus() && question()==null && button("AI")!=null}
+                type();waitFor("new editor typing"){other.field.text.toString()=="Host你好"}
+                check(ui {host.field.text.toString()=="Host你好"})
+            }finally {ui {other.finish()}}
+            return "PASS real AI editor/window focus, host focus loss/restore, no automatic clipboard read, explicit paste, native copy/cut/selection/paste, middle paste, Chinese composition+paste once, 30 focus cycles, Back and target change cleanup, zero host miswrites"
+        }finally {ui {host.finish()}}
     }
     private fun panels():String {
         val host=startActivitySync(Intent(targetContext,TestEditor::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as TestEditor
@@ -229,7 +276,7 @@ class SmokeRunner:Instrumentation() {
         repeat(50) { i->
             click("AI");waitFor("local $i"){button("关闭")!=null}
             type()
-            waitFor("local text $i"){button("你好│")!=null}
+            waitFor("local text $i"){question()?.text?.toString()=="你好"}
             click("关闭");waitFor("back $i"){button("AI")!=null}
             check(ui {host.field.text.toString()=="Host你好"})
         }
@@ -307,7 +354,7 @@ class SmokeRunner:Instrumentation() {
             repeat(100) {i->
                 click("AI");waitFor("AI $i"){button("关闭")!=null}
                 letters("nihao");waitFor("AI candidate $i"){button("你好")!=null && button("ni hao")!=null};click("你好")
-                waitFor("AI isolated $i"){button("你好│")!=null};click("关闭")
+                waitFor("AI isolated $i"){question()?.text?.toString()=="你好"};click("关闭")
                 waitFor("host $i"){button("AI")!=null};check(ui {host.field.text.toString()=="你好"})
             }
             return "candidate expansion/raw, hide/reopen composition, uppercase/caps, edit selection, Emoji, 7 editor fields, 200 queued language changes, 200 AI transitions passed (programmatic dispatch)"
@@ -382,7 +429,7 @@ class SmokeRunner:Instrumentation() {
     override fun onStart(){
         try{
             check(Build.FINGERPRINT.contains("generic") || Build.MODEL.contains("sdk"))
-            val report=when(mode){"touch"->Alpha03TouchChecks.run(this);"keyboard"->keyboard();"engine"->Alpha03EngineChecks.run(targetContext);"settings"->runBlocking {KeyboardSettingsChecks.run((targetContext.applicationContext as LocalApp).assistant.config)};"panel"->panels();"chain","scan","qa"->chain();"ocr"->ocr();"shizuku","projection"->projection();else->ime()}
+            val report=when(mode){"focus"->focusPaste();"touch"->Alpha03TouchChecks.run(this);"keyboard"->keyboard();"engine"->Alpha03EngineChecks.run(targetContext);"settings"->runBlocking {KeyboardSettingsChecks.run((targetContext.applicationContext as LocalApp).assistant.config)};"panel"->panels();"chain","scan","qa"->chain();"ocr"->ocr();"shizuku","projection"->projection();else->ime()}
             finish(Activity.RESULT_OK, Bundle().apply { putString("report",report) })
         } catch(e:Throwable){
             finish(Activity.RESULT_CANCELED,Bundle().apply { putString("failure",e.stackTraceToString().take(1000)) })

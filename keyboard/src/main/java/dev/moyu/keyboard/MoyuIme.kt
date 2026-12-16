@@ -27,9 +27,9 @@ class MoyuIme:InputMethodService() {
     private var layer=Layer.CN
     private var language=Layer.CN
     private var lastShift=0L
-    private val local=LocalEditorTarget { text,pos ->
-        question?.text=if(text.isEmpty()) "" else text.take(pos)+"│"+text.drop(pos)
-    }
+    private val local=QuestionEditorTarget()
+    private lateinit var inputHolder:FrameLayout
+    private var questionWindow:QuestionWindow?=null
     private lateinit var board:KeyboardView
     private lateinit var root:LinearLayout
     private lateinit var toolbar:LinearLayout
@@ -109,6 +109,8 @@ class MoyuIme:InputMethodService() {
         }
     }
     override fun onCreateInputView():View {
+        questionWindow?.close();questionWindow=null
+        if(localMode) {binding++;localMode=false;local.detach();reset()}
         idleSignature="";expandedPanel=null;editPanel=null;expandedVersion=-1L;expanded=false;editing=false
         board=KeyboardView(this,::enqueue)
         root=LinearLayout(this).apply {
@@ -131,12 +133,18 @@ class MoyuIme:InputMethodService() {
         deck=FrameLayout(this)
         deck.addView(board,FrameLayout.LayoutParams(-1,-2))
         root.addView(deck)
+        inputHolder=FrameLayout(this).apply {addView(root,FrameLayout.LayoutParams(-1,-2))}
         paintState()
-        return root
+        return inputHolder
     }
     // AI widgets and their text exist only while this input view is in local mode.
     private fun showPanel() {
-        val fieldView=TextView(this).apply { isFocusable=false }
+        val fieldView=QuestionEditText(this)
+        local.bind(fieldView)
+        fieldView.onUserEdit={
+            if(localMode) {binding++;reset();paintState()}
+        }
+        fieldView.onPasteCommand={enqueue("edit:paste")}
         question=fieldView
         val view=AssistantPanel(this,assistant,fieldView,
             onSend={ enqueue(if(it) "follow" else "ask") },
@@ -147,6 +155,7 @@ class MoyuIme:InputMethodService() {
             },
             onClear={binding++;assistant.clear();local.clear();reset();paintState()},
             onClose={enqueue("mode")},
+            onPaste={enqueue("edit:paste")},
             onInsert={
                 val s=assistant.state.value
                 if(canInsert(s)) {
@@ -159,6 +168,8 @@ class MoyuIme:InputMethodService() {
         })
     }
     private fun discardPanel() {
+        questionWindow?.close();questionWindow=null
+        local.detach()
         panel?.let { root.removeView(it) }
         panel=null
         question=null
@@ -221,7 +232,7 @@ class MoyuIme:InputMethodService() {
         val external=if(english.isNotEmpty()) candidatesStart<0 || newSelStart!=newSelEnd || newSelStart !in candidatesStart..candidatesEnd else true
         if(external) {host?.endWord();binding++;reset();paintState()}
     }
-    override fun onDestroy() { if(::board.isInitialized)board.abort();host?.endWord();scope.cancel();events.close();super.onDestroy() }
+    override fun onDestroy() { questionWindow?.close();questionWindow=null;if(::board.isInitialized)board.abort();host?.endWord();scope.cancel();events.close();super.onDestroy() }
     private fun reset() {
         session.switch(if(localMode) local else host)
         engineId=counter.incrementAndGet()
@@ -245,6 +256,17 @@ class MoyuIme:InputMethodService() {
         layer=if(localMode) Layer.CN else field.layer
         language=if(layer==Layer.EN) Layer.EN else Layer.CN
         reset();paintState()
+        if(localMode) {
+            val focusedWindow=QuestionWindow(inputHolder,root) {
+                if(localMode) {binding++;toggle()}
+            }
+            questionWindow=focusedWindow
+            try {focusedWindow.show(checkNotNull(question))}
+            catch(_:RuntimeException) {
+                binding++;localMode=false;discardPanel();reset();paintState()
+                Toast.makeText(this,"问答窗口已关闭，请重新打开或从首页进入独立问答",Toast.LENGTH_LONG).show()
+            }
+        }
     }
     private fun renderDeck() {
         val height=board.measuredHeight.takeIf {it>0}?:px(board.heightDp)
@@ -380,19 +402,7 @@ class MoyuIme:InputMethodService() {
                 finish()
                 if(stamp!=session.token())return
                 val command=k.substringAfter(':')
-                if(localMode && command in setOf("copy","cut","paste")) {
-                    val clipboard=getSystemService(android.content.ClipboardManager::class.java)
-                    if(command=="paste") {
-                        clipboard.primaryClip?.takeIf {it.itemCount==1}?.getItemAt(0)?.text?.toString()?.take(32000)?.let(target::commit)
-                    }else {
-                        local.selectedText().takeIf {it.isNotEmpty()}?.let {
-                            val clip=android.content.ClipData.newPlainText("墨语编辑",it)
-                            clip.description.extras=android.os.PersistableBundle().apply {putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE,true)}
-                            clipboard.setPrimaryClip(clip)
-                            if(command=="cut")local.erase()
-                        }
-                    }
-                }else target.edit(command)
+                target.edit(command)
             }
             k=="⌫" -> when {
                 english.isNotEmpty()-> englishUpdate(english.dropLast(1),stamp)
