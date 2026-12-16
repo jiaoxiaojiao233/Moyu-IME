@@ -2,7 +2,7 @@ import groovy.json.JsonOutput
 
 tasks.register('inventory') {
     doLast {
-        def output = rootProject.file('release')
+        def output = rootProject.file(providers.gradleProperty('releaseDir').getOrElse('release'))
         output.mkdirs()
         def components = configurations.releaseRuntimeClasspath.incoming.resolutionResult.allComponents
             .collect { it.id }.findAll { it instanceof ModuleComponentIdentifier }
