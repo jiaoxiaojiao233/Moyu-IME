@@ -190,7 +190,7 @@ class MainActivity:Activity(){
                 }
             }
             setting("记忆上次输入语言","keyboard.rememberLanguage",true)
-            label("普通输入完全离线，不保存输入历史。用户词频学习保持关闭；密码及敏感字段不显示词库候选或获取 AI 内容。",14,sub)
+            label("普通输入完全离线，不保存输入历史。词频学习全局关闭；密码隐藏候选，敏感字段关闭预览与 AI 内容获取。",14,sub)
         }
         card("试用与恢复") {
             label("设置保存后会应用到键盘。只恢复键盘偏好，保留模型、截图及悬浮球设置。",13,sub)
