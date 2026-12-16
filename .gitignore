@@ -1,0 +1,15 @@
+**/build/
+.gradle/
+.kotlin/
+.idea/
+.work/
+release/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.env
+**/__pycache__/
+*.iml
+signing.properties
+boost-*.tar.xz

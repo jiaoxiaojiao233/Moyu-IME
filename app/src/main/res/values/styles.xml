@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.Moyu" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="colorPrimary">#146B60</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <style name="Theme.Moyu.Panel">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>

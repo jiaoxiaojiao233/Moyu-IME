@@ -1,0 +1,4 @@
+-keep class com.osfans.trime.core.** { *; }
+-keep class dev.moyu.capture.SnapshotService { *; }
+-keep class com.googlecode.tesseract.android.** { *; }
+-keep class com.googlecode.leptonica.android.** { *; }

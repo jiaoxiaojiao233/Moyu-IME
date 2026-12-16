@@ -1,0 +1,18 @@
+plugins { id 'com.android.library' }
+android {
+    namespace 'dev.moyu.ai'
+    compileSdk 37
+    defaultConfig {
+        minSdk 35
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation project(':core')
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+    testImplementation 'junit:junit:4.13.2'
+}
