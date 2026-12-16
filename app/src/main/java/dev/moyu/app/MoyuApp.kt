@@ -1,0 +1,160 @@
+package dev.moyu.app
+
+import android.app.Application
+import android.content.*
+import android.os.*
+import android.widget.Toast
+import dev.moyu.ai.*
+import dev.moyu.core.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import java.security.MessageDigest
+
+class MoyuApp:Application(),AppServices {
+    override val assistant by lazy { Coordinator(this) }
+}
+
+internal fun digest(text:String)=MessageDigest.getInstance("SHA-256")
+    .digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+fun Context.notice(s:String)=Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
+class Coordinator(private val app:Application):Assistant {
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    override val config=Settings(app)
+    val secrets by lazy { SecureSecretStore(app) }
+    private val client by lazy { ChatClient() }
+    private val current=MutableStateFlow(AnswerState())
+    override val state=current.asStateFlow()
+    private var seq=0L
+    private var active:Job?=null
+    private var expiry:Job?=null
+    private var last:QuestionInput?=null
+    private var retryHistory=listOf<Turn>()
+    private var profileId=""
+    private var modelOverride=""
+    private val history=mutableListOf<Turn>()
+    private val clipboard get()=app.getSystemService(ClipboardManager::class.java)
+    private fun expire() {
+        expiry?.cancel()
+        expiry=scope.launch { delay(900000); clear() }
+    }
+    override fun clear(){
+        cancel()
+        history.clear();last=null;retryHistory=emptyList();profileId="";modelOverride=""
+        current.value=AnswerState();expiry?.cancel()
+    }
+    override fun cancel(){
+        seq++;active?.cancel();active=null
+        if(current.value.busy) current.value=AnswerState("已取消","取消")
+    }
+    private fun error(s:String):Long {
+        current.value=AnswerState(s,"!",reason=s)
+        app.notice(s);return 0
+    }
+    override fun cycleModel():String {
+        val profiles=config.profiles()
+        if(profiles.isEmpty()) return "未配置"
+        val i=profiles.indexOfFirst {it.id==modelOverride.ifEmpty {config["text"]} }
+        val next=profiles[(i+1)%profiles.size]
+        modelOverride=next.id
+        return next.model.take(12)
+    }
+    fun selected()=config.profiles().firstOrNull {it.id==modelOverride}?:config.active()
+    override fun open(mode:String) {
+        runCatching {app.startActivity(Intent(app,AssistantActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("mode",mode))}
+            .onFailure {app.notice("请从墨语首页打开问答")}
+    }
+    private fun clip():String? = runCatching {
+        val d=clipboard.primaryClip?:return null
+        if(d.itemCount!=1 || d.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE)==true) return null
+        val s=d.getItemAt(0).text?.toString()?:return null
+        if(s.length !in 1..32000 || s.isBlank() || Regex("(?i)验证码|密码|口令|password|otp|sk-[a-z\\d_-]{12,}|^\\s*\\d{4,8}\\s*$").containsMatchIn(s)) return null
+        s
+    }.getOrNull()
+    override fun askClipboard() {
+        if(current.value.busy) {open("result");return}
+        val s=clip()
+        if(s==null) open("paste") else submit(QuestionInput(s,clipDigest=digest(s)))
+    }
+    fun focusedClip()=clip()
+    private fun write(text:String):Boolean = runCatching {
+        if(text.toByteArray().size>256000) return false
+        val d=ClipData.newPlainText("墨语",text)
+        d.description.extras=PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true) }
+        clipboard.setPrimaryClip(d);true
+    }.getOrDefault(false)
+    override fun copy(){
+        val s=current.value
+        if(s.text.isNotBlank() && !s.busy && !write(s.text)) app.notice("复制失败，请手动选取")
+    }
+    override fun retry()=last?.let { start(it,true) }?:0L
+    override fun submit(input:QuestionInput)=start(input,false)
+    private fun start(q:QuestionInput,retry:Boolean):Long {
+        if(current.value.busy){app.notice("请先取消当前请求");return 0}
+        if(q.text.isBlank() || q.text.length>64000) return error("问题为空或过长")
+        if(!config.flag("consent")) return error("请在墨语首页确认模型发送说明")
+        val turns=when {
+            retry->retryHistory
+            q.follow->history.toList()
+            else->emptyList()
+        }
+        val visual=q.images.isNotEmpty() || turns.any {it.input.images.isNotEmpty()}
+        val profile=if(visual) config.active(true) else selected()
+        if(profile==null)return error(if(visual)"请配置视觉模型" else "请配置文本模型")
+        if((turns.isNotEmpty()||retry) && profileId!=profile.id) return error("模型已切换，请清空会话后重新提问")
+        if(!q.follow && !retry) history.clear()
+        last=q;retryHistory=turns;profileId=profile.id
+        expire()
+        val clipStart=System.currentTimeMillis()
+        val id=++seq
+        current.value=AnswerState("正在连接 · "+profile.name,"…",true,request=id)
+        active=scope.launch {
+            var partial=""
+            try {
+                val key=withContext(Dispatchers.IO){secrets.read(profile.id)}
+                if(key==null) {error("请重新输入 API Key");return@launch}
+                val raw=client.run(profile,key,q,turns) { fragment->
+                    val view=if(profile.format=="text")fragment else Answers.preview(fragment)
+                    scope.launch {
+                        if(seq==id && current.value.busy) {
+                            partial=view;current.value=AnswerState(view,"…",true,request=id)
+                        }
+                    }
+                }
+                if(id!=seq) return@launch
+                val decision=withContext(Dispatchers.Default) {
+                    if(profile.format=="text") Decision(raw,"查看") else Answers.decide(raw,{config["rule.$it"]},config.int("short",6))
+                }
+                if(id!=seq)return@launch
+                history.clear(); history.addAll(turns);history.add(Turn(q,raw))
+                while(history.size>10 || history.isNotEmpty() && history.sumOf {it.input.text.length+it.response.length}>48000) history.removeAt(0)
+                var badge=decision.badge
+                val toCopy=decision.copy
+                if(toCopy!=null && config.flag("auto")){
+                    val safe=if(q.clipDigest!=null) clip()?.let(::digest)==q.clipDigest else
+                        runCatching { clipboard.primaryClipDescription?.timestamp?.let {it in 1..clipStart} == true }.getOrDefault(false)
+                    badge=if(safe && write(toCopy)) "已复制" else "点复制"
+                }
+                current.value=AnswerState(decision.full,badge,complete=true,request=id)
+                expire()
+            }catch(e:CancellationException){ throw e }
+            catch(e:Exception){
+                if(id==seq){
+                    val reason=when(e) {
+                        is ChatFailure->e.message.orEmpty()
+                        is java.io.IOException->"连接失败或超时，请检查网络与证书"
+                        else->"返回格式异常，请检查协议和配置"
+                    }
+                    current.value=AnswerState(listOf(partial,reason).filter {it.isNotEmpty()}.joinToString("\n\n"),"!",reason=reason)
+                }
+            }
+        }
+        return id
+    }
+    override fun capture() { app.notice("截图服务正在准备") }
+    suspend fun test(profile:Profile,key:String):String {
+        val raw=client.run(profile,key,QuestionInput("仅回答 OK"),test=true)
+        return if(profile.format=="text" || Answers.decide(raw).valid) "连接成功" else "已连接，但未返回规定格式"
+    }
+}
