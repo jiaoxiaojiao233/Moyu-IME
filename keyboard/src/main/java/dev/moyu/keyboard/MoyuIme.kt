@@ -28,16 +28,15 @@ class MoyuIme:InputMethodService() {
     private var language=Layer.CN
     private var lastShift=0L
     private val local=LocalEditorTarget { text,pos ->
-        if(::question.isInitialized) question.text=text.take(pos)+"│"+text.drop(pos)
+        question?.text=if(text.isEmpty()) "" else text.take(pos)+"│"+text.drop(pos)
     }
     private lateinit var board:KeyboardView
     private lateinit var root:LinearLayout
     private lateinit var toolbar:LinearLayout
     private lateinit var bar:HorizontalScrollView
-    private lateinit var panel:LinearLayout
-    private lateinit var question:TextView
-    private lateinit var answer:TextView
-    private lateinit var model:TextView
+    private var panel:AssistantPanel?=null
+    private var ownEditor=false
+    private var question:TextView?=null
     private var hostToken=0L
     private val events=Channel<Pair<Long,String>>(128)
     private val dp get()=resources.displayMetrics.density
@@ -59,9 +58,12 @@ class MoyuIme:InputMethodService() {
                 catch(_:LinkageError){ready=false;reset();paintState()}
             }
         }
-        scope.launch { assistant.config.data.collect { paintState() } }
+        scope.launch { assistant.config.data.collect {
+            panel?.refreshPreferences()
+            paintState()
+        } }
         scope.launch { assistant.state.collect { s ->
-            if(::answer.isInitialized && localMode) answer.text=s.text.ifBlank { "在下方输入问题，只有点击提问才会发送" }
+            panel?.render(s, canInsert(s))
         } }
     }
     override fun onEvaluateFullscreenMode()=false
@@ -91,35 +93,43 @@ class MoyuIme:InputMethodService() {
             setOnApplyWindowInsetsListener { _, insets -> syncNavigationSpace();insets }
             post { syncNavigationSpace() }
         }
-        panel=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-        answer=label(15f)
-        question=label(17f).apply { maxLines=2 }
-        val actions=line()
-        model=actions.control("模型"){ model.text=assistant.cycleModel() }
-        actions.control("复制"){ assistant.copy() }
-        actions.control("插入"){
-            val s=assistant.state.value
-            if(localMode && s.complete && insertedFor>0 && s.request==insertedFor && hostToken==hostId){
-                host?.commit(s.text); insertedFor=0; toggle()
-            } else Toast.makeText(this,"当前输入框没有可插入的完整回答",Toast.LENGTH_SHORT).show()
-        }
-        actions.control("重试"){ if(insertedFor>0 && hostToken==hostId) insertedFor=assistant.retry() else assistant.open("result") }
-        actions.control("停止"){ assistant.cancel() }
-        actions.control("清空"){ assistant.clear();local.clear();reset();paintState() }
-        panel.addView(HorizontalScrollView(this).apply { addView(actions) })
-        panel.addView(ScrollView(this).apply { addView(answer) },-1,px(if(landscape()) 44 else 96))
-        val edit=line()
-        edit.addView(question,LinearLayout.LayoutParams(0,-2,1f))
-        edit.control("提问"){enqueue("ask")}
-        edit.control("追问"){enqueue("follow")}
-        panel.addView(edit)
-        root.addView(panel)
+        panel=null
+        question=null
         toolbar=line()
         bar=HorizontalScrollView(this).apply { addView(toolbar);isHorizontalScrollBarEnabled=false }
         root.addView(bar,-1,px(42))
         root.addView(board)
         paintState()
         return root
+    }
+    // AI widgets and their text exist only while this input view is in local mode.
+    private fun showPanel() {
+        val fieldView=TextView(this).apply { isFocusable=false }
+        question=fieldView
+        val view=AssistantPanel(this,assistant,fieldView,
+            onSend={ enqueue(if(it) "follow" else "ask") },
+            onRetry={
+                val sameHost=hostToken==hostId && insertedFor>0 && assistant.state.value.request==insertedFor
+                val id=assistant.retry()
+                insertedFor=if(sameHost) id else 0
+            },
+            onClear={assistant.clear();local.clear();reset();paintState()},
+            onClose={enqueue("mode")},
+            onInsert={
+                val s=assistant.state.value
+                if(canInsert(s)) {
+                    host?.commit(s.text);insertedFor=0;toggle()
+                } else Toast.makeText(this,"当前输入框没有可插入的完整回答",Toast.LENGTH_SHORT).show()
+            })
+        panel=view
+        root.addView(view,0,LinearLayout.LayoutParams(-1,-2).apply {
+            setMargins(px(6),px(6),px(6),0)
+        })
+    }
+    private fun discardPanel() {
+        panel?.let { root.removeView(it) }
+        panel=null
+        question=null
     }
     private fun syncNavigationSpace(){
         if(!::root.isInitialized)return
@@ -132,9 +142,11 @@ class MoyuIme:InputMethodService() {
     private fun landscape()=resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
     override fun onStartInput(attribute:EditorInfo?,restarting:Boolean) {
         super.onStartInput(attribute,restarting)
+        discardPanel()
         window.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         hostId++
         val id=hostId
+        ownEditor=attribute?.packageName==packageName && attribute.privateImeOptions==AssistantPanel.EDITOR_OPTION
         field=Field.parse(attribute?.inputType?:1,attribute?.imeOptions?:0)
         host=currentInputConnection?.let { ic->HostEditorTarget(ic,field.action,field.sensitive) {
             hostId==id && ic===currentInputConnection
@@ -145,6 +157,7 @@ class MoyuIme:InputMethodService() {
         paintState()
     }
     override fun onFinishInputView(finishingInput:Boolean) {
+        discardPanel()
         window.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         reset();local.clear();localMode=false;session.switch(null)
         super.onFinishInputView(finishingInput)
@@ -155,6 +168,7 @@ class MoyuIme:InputMethodService() {
         reset();paintState()
     }
     override fun onFinishInput() {
+        discardPanel()
         hostId++;host=null;localMode=false;local.clear();reset()
         super.onFinishInput()
     }
@@ -166,6 +180,9 @@ class MoyuIme:InputMethodService() {
         if(::board.isInitialized) {board.abort();board.caps=false;board.shifted=false}
         while(events.tryReceive().isSuccess) Unit
     }
+    private fun canInsert(s: AnswerState) = localMode && host != null && s.complete &&
+        insertedFor>0 && s.request==insertedFor && hostToken==hostId
+
     private fun toggle() {
         if(field.sensitive) return
         if(!localMode) host?.endWord()
@@ -174,9 +191,7 @@ class MoyuIme:InputMethodService() {
         else window.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if(localMode) {
             hostToken=hostId;insertedFor=0
-            answer.text=assistant.state.value.text.ifBlank { "问题只在此处编辑" }
-            model.text=assistant.config.active()?.model?.take(12)?:"模型"
-        }
+        }else discardPanel()
         local.clear()
         layer=if(localMode) Layer.CN else field.layer
         language=if(layer==Layer.EN) Layer.EN else Layer.CN
@@ -195,16 +210,15 @@ class MoyuIme:InputMethodService() {
                 c.setSystemBarsAppearance(if(board.dark)0 else nav,nav)
         }
         board.vibrate=cfg.flag("vibrate",true)
-        val h=if(localMode && landscape()) 115 else cfg.int("height",224).coerceIn(160,300)
+        val h=if((localMode || ownEditor) && (landscape() || resources.configuration.screenHeightDp<480)) 115 else cfg.int("height",224).coerceIn(160,300)
         if(board.heightDp!=h){board.heightDp=h;board.requestLayout()}
         root.setBackgroundColor(if(board.dark) 0xff171f24.toInt() else 0xffe5ebed.toInt())
-        question.setTextColor(ink);answer.setTextColor(ink)
-        panel.visibility=if(localMode) View.VISIBLE else View.GONE
+        if(localMode && panel==null) showPanel()
         board.layer=layer;board.enter=if(localMode) "换行" else field.label
         board.extra=if(localMode) "" else field.extra
         board.invalidate()
         toolbar.removeAllViews()
-        if(!field.sensitive) toolbar.control(if(localMode) "返回" else "AI") {enqueue("mode")}
+        if(!field.sensitive && !localMode) toolbar.control("AI") {enqueue("mode")}
         val state=composition
         if(state.raw.isNotEmpty()) {
             toolbar.control(state.display) {enqueue("raw")}

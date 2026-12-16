@@ -10,6 +10,7 @@ import android.widget.*
 import dev.moyu.app.*
 import dev.moyu.capture.FrameTools
 import dev.moyu.keyboard.KeyboardView
+import dev.moyu.keyboard.AssistantPanel
 import dev.moyu.core.*
 import java.util.concurrent.FutureTask
 import kotlinx.coroutines.runBlocking
@@ -70,12 +71,14 @@ class SmokeRunner:Instrumentation() {
             waitFor("window"){host.hasWindowFocus() && board()!=null}
             if(mode!="scan"){
                 waitFor("ready"){button("拼音未就绪 · 英文可用")==null && button("AI")!=null}
-                click("AI");waitFor("editing"){button("返回")!=null}
+                click("AI");waitFor("editing"){button("关闭")!=null}
                 type();waitFor("typed"){button("你好│")!=null}
                 click("提问");verify()
                 check(test.requests.last().contains("你好"))
+                waitFor("actions"){button("追问")!=null && button("重试")!=null && button("插入")!=null}
                 click("插入")
                 waitFor("insert"){host.field.text.toString()=="HostB\n测试解析"}
+                if(mode=="qa")return "Chinese input, mock answer, actions and insert passed, $count intercepted call"
                 ui {
                     service.clear()
                     cb.setPrimaryClip(ClipData.newPlainText("test","剪贴板测试数据"))
@@ -149,6 +152,69 @@ class SmokeRunner:Instrumentation() {
         waitFor("composition"){button("ni hao")!=null && button("你好")!=null}
         click("你好")
     }
+    private fun panels():String {
+        val host=startActivitySync(Intent(targetContext,TestEditor::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as TestEditor
+        val ai=(host.application as LocalApp).assistant
+        val prefs=ai.config
+        runBlocking { prefs.awaitReady() }
+        check(prefs.profiles().isEmpty()) { "Test requires an empty AVD" }
+        val density=host.resources.displayMetrics.density
+        val short=host.resources.configuration.screenHeightDp<480
+        fun panel()=views().filterIsInstance<AssistantPanel>().singleOrNull()
+        fun heights():List<Int>{
+            waitFor("panel and keyboard"){(panel()?.height?:0)>0 && board()!=null}
+            Thread.sleep(450)
+            val p=ui{checkNotNull(panel())}
+            fun height():Int=ui {
+                val pos=IntArray(2)
+                val keys=IntArray(2)
+                p.getLocationOnScreen(pos)
+                board()!!.getLocationOnScreen(keys)
+                check(pos[1]>=0 && pos[1]+p.height<=keys[1]){"Panel hidden by keyboard"}
+                check(button("关闭")!=null && button("提问")!=null)
+                (p.height/density+.5f).toInt()
+            }
+            val empty=height()
+            check(empty<=100){"idle $empty"}
+            val long=AnswerState((1..16).joinToString("\n"){"样例第 $it 行"},complete=true,request=1)
+            ui {p.render(long)}
+            if(short && host.resources.configuration.screenWidthDp>=600){
+                waitFor("side by side"){button("追问")!=null && p.walk().filterIsInstance<ScrollView>().any {it.canScrollVertically(1)}}
+                check(height()==empty && ui {button("展开")==null})
+                ui {p.render(AnswerState())}
+                return listOf(empty,empty)
+            }
+            waitFor("expand action"){button("展开")!=null}
+            val compact=height()
+            check(compact in (empty+1)..(empty+if(short)45 else 80))
+            click("展开")
+            waitFor("expanded"){button("折叠")!=null && p.height>compact*density}
+            val expanded=height()
+            click("折叠")
+            waitFor("fold"){button("展开")!=null && p.height<=compact*density+1}
+            ui {p.render(AnswerState("等待中",busy=true,request=2))}
+            waitFor("stop"){button("停止")!=null && button("复制")==null}
+            ui {p.render(AnswerState())}
+            waitFor("empty"){button("停止")==null && p.height<=empty*density+1}
+            return listOf(empty,compact,expanded)
+        }
+        try {
+            waitFor("input ready"){board()!=null && button("AI")!=null}
+            Thread.sleep(500)
+            click("AI")
+            val ime=heights()
+            click("关闭")
+            waitFor("return"){button("AI")!=null && host.field.text.toString()=="Host"}
+            val screen=startActivitySync(Intent(targetContext,AssistantActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            waitFor("standalone focus"){screen.hasWindowFocus() && button("AI")==null}
+            val standalone=heights()
+            check(ime==standalone){"IME $ime, Activity $standalone"}
+            click("关闭")
+            waitFor("closed"){screen.isDestroyed}
+            return "matched idle, compact, optional expanded dp = $ime"
+        } finally {ui {host.finish()}}
+    }
     private fun ime():String{
         val host=startActivitySync(Intent(targetContext,TestEditor::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as TestEditor
         Thread.sleep(600)
@@ -159,10 +225,10 @@ class SmokeRunner:Instrumentation() {
         check(ui{host.field.text.toString()=="Host你好"}) { "host length="+ui {host.field.length()} }
         waitFor("host commit"){host.field.text.toString()=="Host你好"}
         repeat(50) { i->
-            click("AI");waitFor("local $i"){button("返回")!=null}
+            click("AI");waitFor("local $i"){button("关闭")!=null}
             type()
             waitFor("local text $i"){button("你好│")!=null}
-            click("返回");waitFor("back $i"){button("AI")!=null}
+            click("关闭");waitFor("back $i"){button("AI")!=null}
             check(ui {host.field.text.toString()=="Host你好"})
         }
         ui {host.finish()}
@@ -246,7 +312,7 @@ class SmokeRunner:Instrumentation() {
     override fun onStart(){
         try{
             check(Build.FINGERPRINT.contains("generic") || Build.MODEL.contains("sdk"))
-            val report=when(mode){"chain","scan"->chain();"ocr"->ocr();"shizuku","projection"->projection();else->ime()}
+            val report=when(mode){"panel"->panels();"chain","scan","qa"->chain();"ocr"->ocr();"shizuku","projection"->projection();else->ime()}
             finish(Activity.RESULT_OK, Bundle().apply { putString("report",report) })
         } catch(e:Throwable){
             finish(Activity.RESULT_CANCELED,Bundle().apply { putString("failure",e.stackTraceToString().take(1000)) })

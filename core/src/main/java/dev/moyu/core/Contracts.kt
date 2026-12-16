@@ -27,6 +27,8 @@ interface Assistant {
     fun open(mode: String = "ask")
     fun capture()
     fun cycleModel(): String
+    fun selected(): Profile?
+    fun canRetry(): Boolean
 }
 interface AppServices { val assistant: Assistant }
 val Context.assistant: Assistant get() = (applicationContext as AppServices).assistant

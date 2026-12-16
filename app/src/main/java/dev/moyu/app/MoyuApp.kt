@@ -32,6 +32,7 @@ class Coordinator(private val app:Application, factory:()->ChatClient):Assistant
     private var active:Job?=null
     private var expiry:Job?=null
     private var last:QuestionInput?=null
+    private var lastQuestionId=0L
     private var retryHistory=listOf<Turn>()
     private var profileId=""
     private var modelOverride=""
@@ -49,7 +50,7 @@ class Coordinator(private val app:Application, factory:()->ChatClient):Assistant
     override fun cancel(){
         seq++;active?.cancel();active=null
         control?.send(0,null);control=null
-        if(current.value.busy) current.value=AnswerState("已取消","取消")
+        if(current.value.busy) current.value=AnswerState("已取消","取消",request=current.value.request)
     }
     private fun error(s:String):Long {
         current.value=AnswerState(s,"!",reason=s)
@@ -63,7 +64,8 @@ class Coordinator(private val app:Application, factory:()->ChatClient):Assistant
         modelOverride=next.id
         return next.model.take(12)
     }
-    fun selected()=config.profiles().firstOrNull {it.id==modelOverride}?:config.active()
+    override fun canRetry() = last != null && !current.value.busy && current.value.request == lastQuestionId
+    override fun selected()=config.profiles().firstOrNull {it.id==modelOverride}?:config.active()
     override fun open(mode:String) {
         runCatching {app.startActivity(Intent(app,AssistantActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("mode",mode))}
@@ -113,6 +115,7 @@ class Coordinator(private val app:Application, factory:()->ChatClient):Assistant
         expire()
         val clipStart=System.currentTimeMillis()
         val id=++seq
+        lastQuestionId=id
         current.value=AnswerState("正在连接 · "+profile.name,"…",true,request=id)
         active=scope.launch {
             var partial=""
@@ -151,7 +154,7 @@ class Coordinator(private val app:Application, factory:()->ChatClient):Assistant
                         is java.io.IOException->"连接失败或超时，请检查网络与证书"
                         else->"返回格式异常，请检查协议和配置"
                     }
-                    current.value=AnswerState(listOf(partial,reason).filter {it.isNotEmpty()}.joinToString("\n\n"),"!",reason=reason)
+                    current.value=AnswerState(listOf(partial,reason).filter {it.isNotEmpty()}.joinToString("\n\n"),"!",request=id,reason=reason)
                 }
             }
         }
