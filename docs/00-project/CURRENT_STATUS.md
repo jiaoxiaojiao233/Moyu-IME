@@ -1,5 +1,7 @@
 # v0.1.0-beta01 · 2026-12-17
 
+- GitHub 公开仓库与公测下载入口：https://github.com/jiaoxiaojiao233/Moyu-IME ，版本 v0.1.0-beta01 标记为预发布；仓库上传说明见 docs/05-delivery/GITHUB_RELEASE.md。
+
 - 当前公测包 0.1.0-beta01 / code4，release/beta01；同包名与签名覆盖 alpha03，保留所有旧版 APK。独立探针与用户原有未提交修改不纳入输入法发布。
 - 修复键盘 AI 焦点：QuestionWindow + QuestionEditText/QuestionEditorTarget，宿主失去窗口焦点、问题有真实光标和原生选区；关闭恢复宿主。同一键盘/Rime复用，公开窗口API，不使用隐藏接口。
 - 两入口增加明确「粘贴」，键盘 AI 支持系统粘贴/部分选区/复制/剪切；组合后粘贴一次，不自动读取或提问，问题不会写入宿主。返回、换目标、结束输入/重建视图清理草稿和窗口。

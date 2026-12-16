@@ -1,6 +1,10 @@
 # 墨语输入法
 
-面向 Android 15–17、ARM64 的中文全拼与主动 AI 问答输入法。当前版本 0.1.0-beta01，优先在备用设备试用。签名包和源代码归档在本地 release/beta01 目录，未对外发布。
+面向 Android 15–17、ARM64 的中文全拼与主动 AI 问答输入法。当前版本 0.1.0-beta01，优先保留备用输入法。
+
+[下载公测 APK](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/download/v0.1.0-beta01/Moyu-v0.1.0-beta01-arm64-release.apk) · [Release、完整源码与校验文件](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/tag/v0.1.0-beta01)
+
+可以同签名覆盖安装 alpha03，无需卸载。需要离线原生依赖源码时，请下载 Release 附带的 `Moyu-v0.1.0-beta01-source.zip`；GitHub 自动生成的源码 ZIP 不含被 Git 忽略的原生归档缓存。克隆仓库后构建请按[构建说明](docs/03-development/BUILD.md)准备缓存。
 
 beta01 修复 AI 窗口焦点与粘贴，新增真实可编辑输入框和系统选区操作。可同签名覆盖 alpha03，适用于公测和长期实际使用测试；操作与反馈见[公测说明](docs/05-delivery/公测与长期测试说明.md)，本版证据见[测试报告](docs/04-testing/BETA01_TEST_REPORT.md)。
 
