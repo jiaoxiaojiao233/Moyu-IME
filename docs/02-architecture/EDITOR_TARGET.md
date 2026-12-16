@@ -1,5 +1,11 @@
 # 编辑与输入
 
+## beta01：真正的 AI 编辑焦点
+
+键盘 AI 由 QuestionEditorTarget 操作 QuestionEditText 的 Editable/原生选区，不再把 TextView 和「│」字符当作编辑框。QuestionWindow 将同一键盘根视图移动到可聚焦的 TYPE_APPLICATION_ATTACHED_DIALOG，使用原 IME 窗口 token、FLAG_ALT_FOCUSABLE_IM 和 FLAG_SECURE。对话窗口获得焦点而不注册新的宿主输入连接，原宿主失去窗口焦点；关闭时根视图移回原输入视图并恢复宿主。异常 token/窗口创建失败回到普通键盘，不将窗口异常误当成 Rime 故障。
+
+采用公开的窗口机制，参考 [Android 窗口与输入法说明](https://developer.android.com/develop/ui/views/touch-and-input/keyboard-input/visibility)；不改宿主 View、不用隐藏 API 或无障碍服务。两处 AssistantPanel 都提供明确的粘贴按钮。QuestionEditText 的系统粘贴命令也进入同一有界事件队列，先完成组合再调用本地编辑器的原生粘贴；只有用户操作会触发读取。原生编辑/选区变化取消过期组合，程序自身的 Editable 操作有重入保护。编辑器上限 32000 UTF-16 单元，草稿不保存到磁盘。返回键、切换目标、结束输入及视图重建清理窗口/草稿；保留当前请求结果，但不向失效目标插入。
+
 MoyuIme 中的 EditorSession 使用代次和当前目标。宿主路径核对 hostId 与连接身份，本地路径写入 LocalEditorTarget。用户点击插入时必须是当前宿主发起的完整请求。切换到新应用或离开问答会清理编辑缓冲；普通编辑器仅收起再展开键盘时保留组合，并处理已经接收的按键。允许为明确的退格操作查询当前选区及前 2048 个 UTF-16 单元，按 Unicode 字符簇删除，截断大簇则交由宿主；内容不进入模型。密码用删除键事件。编辑面板只在明确点击粘贴时调用宿主的标准粘贴操作，本地 AI 目标才直接读取一次剪贴板；无监听。
 
 PinyinEngine 只保留一个 JNI 会话，独立线程串行解码，JNI 类名与签名不变。启动时检查首候选，平时只取 8 加 1 个候选，展开才取 32 加 1，翻页由用户按需触发。普通候选选择只消费 Rime 真正返回的 commit，继续显示剩余拼音；标点和语言切换用有界循环完成剩余组合，不把一次分段选词当成整句结束。拼音内部光标使用 Rime 标准方向键。原始提交单独清空组合。异常时保留英文降级和显式重启入口。

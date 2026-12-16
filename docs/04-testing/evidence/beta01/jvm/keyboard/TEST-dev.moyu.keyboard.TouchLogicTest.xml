@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.moyu.keyboard.TouchLogicTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:58:25.542Z" hostname="LAPTOP-VCUE1CG5" time="0.029">
+  <properties/>
+  <testcase name="longPressMappingsAreExplicitAndComplete" classname="dev.moyu.keyboard.TouchLogicTest" time="0.019"/>
+  <testcase name="spaceDragUsesDistanceAndReversal" classname="dev.moyu.keyboard.TouchLogicTest" time="0.001"/>
+  <testcase name="gestureStressReturnsExactlyDistanceSteps" classname="dev.moyu.keyboard.TouchLogicTest" time="0.003"/>
+  <testcase name="spaceTapDoesNotMove" classname="dev.moyu.keyboard.TouchLogicTest" time="0.001"/>
+  <testcase name="repeatAcceleratesWithBoundedRate" classname="dev.moyu.keyboard.TouchLogicTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

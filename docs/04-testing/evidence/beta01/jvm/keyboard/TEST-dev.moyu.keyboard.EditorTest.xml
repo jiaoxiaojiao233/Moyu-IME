@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.moyu.keyboard.EditorTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:58:25.304Z" hostname="LAPTOP-VCUE1CG5" time="0.153">
+  <properties/>
+  <testcase name="isolation" classname="dev.moyu.keyboard.EditorTest" time="0.131"/>
+  <testcase name="classes" classname="dev.moyu.keyboard.EditorTest" time="0.016"/>
+  <testcase name="clusters" classname="dev.moyu.keyboard.EditorTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

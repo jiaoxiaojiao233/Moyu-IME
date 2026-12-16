@@ -1,3 +1,13 @@
+# v0.1.0-beta01 · 2026-12-17
+
+- 当前公测包 0.1.0-beta01 / code4，release/beta01；同包名与签名覆盖 alpha03，保留所有旧版 APK。独立探针与用户原有未提交修改不纳入输入法发布。
+- 修复键盘 AI 焦点：QuestionWindow + QuestionEditText/QuestionEditorTarget，宿主失去窗口焦点、问题有真实光标和原生选区；关闭恢复宿主。同一键盘/Rime复用，公开窗口API，不使用隐藏接口。
+- 两入口增加明确「粘贴」，键盘 AI 支持系统粘贴/部分选区/复制/剪切；组合后粘贴一次，不自动读取或提问，问题不会写入宿主。返回、换目标、结束输入/重建视图清理草稿和窗口。
+- 29项JVM、六模块Lint（0错误/47警告）和 Debug/测试APK/R8 Release通过；三版模拟器 focus/qa/keyboard/panel通过，API37另有100次独立问答、engine/touch/settings。最终Release在API35覆盖alpha03保留主题/震动，并验证真实AI焦点、中文和宿主恢复。
+- 完整证据见 [beta01报告](../04-testing/BETA01_TEST_REPORT.md)，长期使用与合成反馈见 [公测说明](../05-delivery/公测与长期测试说明.md)。无本版ColorOS17真机或多天稳定性达标结论；截图/OCR/录屏共存仍按专项清单，既有证据不自动升级为本版通过。
+
+以下保留 alpha 与既有接续历史。
+
 # v0.1.0-alpha03 · 2026-12-16
 
 - 版本 0.1.0-alpha03 / versionCode 3；沿用 dev.moyu.ime 和原签名。交付目录 release/alpha03，保留 alpha01/02。独立录屏探针及其 settings.gradle 修改保留在工作区，不纳入输入法源码归档或 APK。

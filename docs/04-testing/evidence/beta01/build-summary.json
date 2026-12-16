@@ -1,0 +1,95 @@
+{
+  "app": {
+    "suites": [],
+    "lintErrors": 0,
+    "lintWarnings": 15
+  },
+  "core": {
+    "suites": [
+      {
+        "name": "dev.moyu.core.KeyboardPreferencesTest",
+        "tests": "3",
+        "skipped": "0",
+        "failures": "0",
+        "errors": "0",
+        "timestamp": "2026-12-16T15:05:04.624Z",
+        "hostname": "LAPTOP-VCUE1CG5",
+        "time": "0.07"
+      }
+    ],
+    "lintErrors": 0,
+    "lintWarnings": 6
+  },
+  "keyboard": {
+    "suites": [
+      {
+        "name": "dev.moyu.keyboard.EditorTest",
+        "tests": "3",
+        "skipped": "0",
+        "failures": "0",
+        "errors": "0",
+        "timestamp": "2026-12-16T15:58:25.304Z",
+        "hostname": "LAPTOP-VCUE1CG5",
+        "time": "0.153"
+      },
+      {
+        "name": "dev.moyu.keyboard.InputReliabilityTest",
+        "tests": "6",
+        "skipped": "0",
+        "failures": "0",
+        "errors": "0",
+        "timestamp": "2026-12-16T15:58:25.461Z",
+        "hostname": "LAPTOP-VCUE1CG5",
+        "time": "0.077"
+      },
+      {
+        "name": "dev.moyu.keyboard.TouchLogicTest",
+        "tests": "5",
+        "skipped": "0",
+        "failures": "0",
+        "errors": "0",
+        "timestamp": "2026-12-16T15:58:25.542Z",
+        "hostname": "LAPTOP-VCUE1CG5",
+        "time": "0.029"
+      }
+    ],
+    "lintErrors": 0,
+    "lintWarnings": 7
+  },
+  "ai": {
+    "suites": [
+      {
+        "name": "dev.moyu.ai.AnswerTest",
+        "tests": "6",
+        "skipped": "0",
+        "failures": "0",
+        "errors": "0",
+        "timestamp": "2026-12-16T15:07:39.992Z",
+        "hostname": "LAPTOP-VCUE1CG5",
+        "time": "0.124"
+      },
+      {
+        "name": "dev.moyu.ai.ChatTest",
+        "tests": "6",
+        "skipped": "0",
+        "failures": "0",
+        "errors": "0",
+        "timestamp": "2026-12-16T15:07:40.122Z",
+        "hostname": "LAPTOP-VCUE1CG5",
+        "time": "0.792"
+      }
+    ],
+    "lintErrors": 0,
+    "lintWarnings": 2
+  },
+  "capture": {
+    "suites": [],
+    "lintErrors": 0,
+    "lintWarnings": 14
+  },
+  "overlay": {
+    "suites": [],
+    "lintErrors": 0,
+    "lintWarnings": 3
+  }
+}

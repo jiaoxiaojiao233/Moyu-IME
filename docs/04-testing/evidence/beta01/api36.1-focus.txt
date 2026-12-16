@@ -1,0 +1,4 @@
+INSTRUMENTATION_RESULT: report=PASS real AI editor/window focus, host focus loss/restore, no automatic clipboard read, explicit paste, native copy/cut/selection/paste, middle paste, Chinese composition+paste once, 30 focus cycles, Back and target change cleanup, zero host miswrites
+
+INSTRUMENTATION_CODE: -1
+

@@ -1,3 +1,7 @@
+# 墨语 0.1.0-beta01 · 2026-12-17
+
+Android15/16.1/17 专用模拟器的 focus、qa、keyboard、panel 检查通过，原生 AI 编辑框和宿主窗口的真实焦点有断言。29 项 JVM 单测通过；六模块 Lint 0 错误、47 警告。API37 另完成 50 次 AI 往返与 100 次独立问答创建/输入/关闭，以及 engine/touch/settings。最终 R8 包在 API35 从 alpha03 覆盖安装，设置保留，并验证 AI 中文输入与焦点恢复。完整条件、边界和原始报告见 [beta01 测试报告](BETA01_TEST_REPORT.md)，交付验证在 release/beta01/VERIFY.txt。无本版真机及连续多天稳定性结论。
+
 # 墨语 0.1.0-alpha03 · 2026-12-16
 
 本版 29 项 JVM 单测与六模块 Lint（0 错误、46 警告）通过，Android15/16.1/17 三版专用模拟器完成 Rime JNI、触摸、设置、大小写、编辑、字段、AI 隔离、面板与拦截问答验证。完整的测试条件、逐项范围、性能及失败复测见 [alpha03 自动化测试报告](ALPHA03_TEST_REPORT.md)。签名、对齐、原生/词库及交付校验见 release/alpha03/VERIFY.txt。无真机通过结论。

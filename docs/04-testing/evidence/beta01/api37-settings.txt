@@ -1,0 +1,4 @@
+INSTRUMENTATION_RESULT: report=16 keyboard settings persisted and restored; unrelated settings preserved
+
+INSTRUMENTATION_CODE: -1
+

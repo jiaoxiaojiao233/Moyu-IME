@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.moyu.core.KeyboardPreferencesTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:05:04.624Z" hostname="LAPTOP-VCUE1CG5" time="0.07">
+  <properties/>
+  <testcase name="allKeyboardOptionsRoundTripAndRestoreWithoutTouchingOtherSettings" classname="dev.moyu.core.KeyboardPreferencesTest" time="0.06"/>
+  <testcase name="corruptAndOutOfRangeSettingsCannotBreakGeometryOrTimers" classname="dev.moyu.core.KeyboardPreferencesTest" time="0.0"/>
+  <testcase name="defaultsAndLegacySettingsRemainCompatible" classname="dev.moyu.core.KeyboardPreferencesTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

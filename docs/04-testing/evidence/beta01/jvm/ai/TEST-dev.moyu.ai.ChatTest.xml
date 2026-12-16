@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.moyu.ai.ChatTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:07:40.122Z" hostname="LAPTOP-VCUE1CG5" time="0.792">
+  <properties/>
+  <testcase name="unicodeChunksAndEndpoint" classname="dev.moyu.ai.ChatTest" time="0.198"/>
+  <testcase name="cancelLateResponse" classname="dev.moyu.ai.ChatTest" time="0.509"/>
+  <testcase name="streamAbortAndRefusal" classname="dev.moyu.ai.ChatTest" time="0.021"/>
+  <testcase name="jsonAndVision" classname="dev.moyu.ai.ChatTest" time="0.012"/>
+  <testcase name="modelsOnlyOnDemand" classname="dev.moyu.ai.ChatTest" time="0.013"/>
+  <testcase name="noRetryOrRedirect" classname="dev.moyu.ai.ChatTest" time="0.039"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

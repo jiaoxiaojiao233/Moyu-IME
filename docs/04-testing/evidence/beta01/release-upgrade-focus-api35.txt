@@ -1,0 +1,5 @@
+API35 exact final Release SHA256 7d133ae3ba035ad5d5263ff0aef65c72f88bd6cb9e1d31926fbc8379167bdf41
+alpha03(code3)->beta01(code4) install -r PASS; same package/appId 10212; dark theme and vibrate=false retained. Before/after UI assertions completed before Release-focus phase. No uninstall/data clear/private data read.
+R8 Release real focused AI EditText + IME-attached window PASS; key taps nihao+space -> 你好 only in AI, close restores host focus without question insertion.
+Initial UI harness assertion treated accessibility hint text as actual content; corrected check, no product failure.
+Model/credential upgrade not configured; no real credentials or paid API.

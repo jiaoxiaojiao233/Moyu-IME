@@ -1,0 +1,4 @@
+INSTRUMENTATION_RESULT: report=matched idle, compact, optional expanded dp = [93, 171, 289]
+
+INSTRUMENTATION_CODE: -1
+
