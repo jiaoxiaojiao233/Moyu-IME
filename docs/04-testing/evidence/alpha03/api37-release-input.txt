@@ -1,0 +1,3 @@
+Exact final R8 signed Release SHA256 5963256d1fee8ff26f7c58b482007f6c45c70ad5399bd2bbe935a31d7c152819
+Default IME in system Settings search: key taps nihao + space -> 你好. PASS
+One meminfo sample TOTAL PSS=69638 KiB; not stable-memory qualification.

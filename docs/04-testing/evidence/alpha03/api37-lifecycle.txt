@@ -1,0 +1,2 @@
+INSTRUMENTATION_RESULT: report=host, 50 local round trips, 100 independent inputs
+INSTRUMENTATION_CODE: -1

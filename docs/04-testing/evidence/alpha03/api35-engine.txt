@@ -1,0 +1,2 @@
+INSTRUMENTATION_RESULT: report=Rime JNI checks passed: full/abbreviated pinyin, partial sentence selection, stale candidate, deletion, middle cursor, raw/finish, 1000 owner resets; start call 218.38 ms (may be warm), 300 serial per-key candidate samples P95 0.85 ms
+INSTRUMENTATION_CODE: -1

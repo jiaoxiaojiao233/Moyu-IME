@@ -1,0 +1,2 @@
+INSTRUMENTATION_RESULT: report=Chinese input, mock answer, actions and insert passed, 1 intercepted call
+INSTRUMENTATION_CODE: -1

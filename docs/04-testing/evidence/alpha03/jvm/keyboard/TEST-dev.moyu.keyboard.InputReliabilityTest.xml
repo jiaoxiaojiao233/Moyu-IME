@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.moyu.keyboard.InputReliabilityTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:19:43.803Z" hostname="LAPTOP-VCUE1CG5" time="0.226">
+  <properties/>
+  <testcase name="inputClassMatrix" classname="dev.moyu.keyboard.InputReliabilityTest" time="0.001"/>
+  <testcase name="hostValiditySelectionUnicodeAndActions" classname="dev.moyu.keyboard.InputReliabilityTest" time="0.054"/>
+  <testcase name="selectionAndLineEditing" classname="dev.moyu.keyboard.InputReliabilityTest" time="0.0"/>
+  <testcase name="oneHundredThousandEventsAndStaleTargets" classname="dev.moyu.keyboard.InputReliabilityTest" time="0.147"/>
+  <testcase name="unicodeClustersDeleteAsUnits" classname="dev.moyu.keyboard.InputReliabilityTest" time="0.008"/>
+  <testcase name="expectedSelectionCallbacksKeepNewerAnchorAndCoalesce" classname="dev.moyu.keyboard.InputReliabilityTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

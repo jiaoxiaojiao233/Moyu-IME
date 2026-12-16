@@ -1,0 +1,1 @@
+API35 emulator-5556: am instrument -w -e check ime -e opens 100 dev.moyu.ime.debug.test/dev.moyu.checks.SmokeRunner timed out after 240 seconds. No result/INSTRUMENTATION_CODE received. Concurrent adb shell dumpsys activity/window also stalled. Earlier 30 independent inputs passed; 100 not passed.

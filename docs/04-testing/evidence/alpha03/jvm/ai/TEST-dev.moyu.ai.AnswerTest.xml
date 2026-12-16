@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.moyu.ai.AnswerTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:07:39.992Z" hostname="LAPTOP-VCUE1CG5" time="0.124">
+  <properties/>
+  <testcase name="largeStreamingField" classname="dev.moyu.ai.AnswerTest" time="0.09"/>
+  <testcase name="customRules" classname="dev.moyu.ai.AnswerTest" time="0.007"/>
+  <testcase name="basics" classname="dev.moyu.ai.AnswerTest" time="0.002"/>
+  <testcase name="invalidDoesNotCopy" classname="dev.moyu.ai.AnswerTest" time="0.009"/>
+  <testcase name="order" classname="dev.moyu.ai.AnswerTest" time="0.001"/>
+  <testcase name="routingFixtures" classname="dev.moyu.ai.AnswerTest" time="0.012"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,2 @@
+INSTRUMENTATION_RESULT: report=candidate expansion/raw, hide/reopen composition, uppercase/caps, edit selection, Emoji, 7 editor fields, 200 queued language changes, 200 AI transitions passed (programmatic dispatch)
+INSTRUMENTATION_CODE: -1

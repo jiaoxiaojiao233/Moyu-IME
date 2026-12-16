@@ -1,0 +1,2 @@
+INSTRUMENTATION_RESULT: report=Alpha03 touch: 20 assertions, 439 programmatic MotionEvents, 200 layer changes; attached View timers/multitouch/cancel/space/longpress/geometry passed. These are synthetic dispatches, not physical touches or latency measurements.
+INSTRUMENTATION_CODE: -1
