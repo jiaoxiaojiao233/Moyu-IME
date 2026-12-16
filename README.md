@@ -1,0 +1,17 @@
+# 墨语输入法
+
+面向 Android 15–17、ARM64 的中文全拼与主动 AI 问答输入法。当前版本 0.1.0-alpha01，优先在备用设备试用。签名包和源代码归档在本地 release 目录，未对外发布。
+
+## 开始使用
+
+1. 安装签名 APK，打开墨语，在系统中启用并选择输入法。保留原输入法作为回退。
+2. 首页「试用键盘」输入 nihao，点候选「你好」。普通输入无需配置网络、Shizuku 或悬浮权限。
+3. 「管理模型」中填写 HTTPS 地址、模型 ID、API Key，按需测试和保存。首页阅读并开启发送说明。
+4. 工具栏 AI 进入独立编辑区。开启悬浮球后，单击问答、双击剪贴提问、长按截图。可在偏好设置里重新分配。
+5. 首次截图可先用「截图识别」里的本地测试页。请先阅读[隐私与模型设置](docs/05-delivery/API配置与隐私说明.md)。
+
+## 工程入口
+
+[构建](docs/03-development/BUILD.md) · [原生依赖](docs/03-development/NATIVE_BUILD.md) · [版本状态](docs/00-project/CURRENT_STATUS.md) · [验收证据](docs/04-testing/TEST_RESULTS.md) · [已知问题](docs/05-delivery/KNOWN_ISSUES.md) · [文档索引](docs/README.md)
+
+本项目继承 Vertick-IME 部分实现，使用 GPL-3.0-or-later。详见 LICENSE、NOTICE 和 THIRD_PARTY_NOTICES.md。HanakoAI 仅作交互参考。

@@ -1,0 +1,23 @@
+# 墨语 0.1.0-alpha01 验收记录
+
+2026-12-16，Windows，JDK 17，AGP 9.2.0，Gradle 9.4.1。测试期间使用专用 Google APIs x86_64 模拟器、ARM64 原生库转译，720×1500、300 dpi。测试按完成时间累计，结果只适用于所列场景。签名包验证记录和散列见 release/VERIFY.txt 与 SHA256SUMS.txt。
+
+|测试|结果和边界|
+|---|---|
+|编译|clean 后构建 Debug、测试 APK、R8 Release 并运行 lintDebug 与 testDebugUnitTest。修订导航区域后又增量构建通过。|
+|单测|15 项通过，0 失败。EditorTest 3，AnswerTest 6，ChatTest 6。含 500 组目标切换、10,000 次内存字符提交、150 组规则断言、分片中文、拒答、截断、HTTP 异常、取消、模型列表。|
+|Lint|6 模块 0 错误，47 条警告，含硬编码文案、版本更新、RTL、无障碍交互、View 构造与绘制分配等。|
+|Release|三台模拟器均安装、启动、选择默认 IME，在系统设置搜索实际输入 nihao，首候选上屏为「你好」。API 37 上 R8 Release 另做一次 Shizuku 本机单帧测试。|
+|Debug 编辑|API 35、36、37 各在专用宿主完成一次中文提交、50 次本地编辑往返并校验宿主未变、30 次独立问答创建、中文提交和销毁。未等同于游戏内 30 次悬浮球唤起。|
+|Shizuku|官方 v13.6.0，分别从 ADB 以 shell UID 启动，授予模拟器测试包权限。API 35 与 37 各通过 30 次从本机测试页调用 UserService、解码与预览。无单手机无线配对测试。|
+|并发录制|API 35 运行 adb shell screenrecord，30 次预览均成功，输出 MP4 时长 67.72 秒（计划 68 秒），OpenCV 可读取 1,082 帧。此录制不含音频，未逐帧判定冻结或黑帧。不能推断系统录屏、第三方投影或视频会议共存。|
+|MediaProjection|API 35 通过系统完整屏幕授权，单次截图进入本机预览，dumpsys media_projection 已无活动投影，OCR 正确读出合成题干与英文选项。此场景使用带原生 x86_64 OCR 的 Debug 包。|
+|三入口|API 37 Debug 的 chain 路径测试同进程键盘提问和插入、宿主退后台后默认输入法剪贴板提问和复制、Shizuku 图像预览提交。三次均走 OkHttp 拦截器，每入口一次，使用虚构响应。验证了 Keystore 读写与悬浮前台服务开关。未测试所有手势。|
+|OCR 入口|API 37 原生 x86_64 测试包 scan 路径，Shizuku 截图 → 本机 OCR → 一次拦截请求，无 JPEG data URL。|
+|安全约束|无真实模型密钥、未请求付费服务。未对真实软件执行隐私内容采集。只做代码和清单审查，未完成网络抓包、受保护窗口与留存全矩阵。|
+
+## 调试中出现的失败
+
+API 35 测试进程重启时曾出现 PHASE_SERVER_WAIT_IME，先切换独立 Release，等测试宿主获得焦点再选回 Debug 后，tools/emulator.ps1 完整重测通过。首轮 MockWebServer 主机名与仅测试允许的 localhost 不符，修正测试 URL。跨进程匿名 ResultReceiver 曾导致 BadParcelableException，改用框架基类句柄后链路重测通过。初次自动化测试误将另一进程的视图当作本进程视图，后改为仅测试 APK 内的 UiAutomation 操作本应用的合成页。设备权限通过标准系统对话框处理。
+
+API 35 转译 ARM64 的 Tesseract 初始化发生 SIGSEGV，堆栈位于原生歧义表解析与 sscanf。换为原生 x86_64 测试包通过。当前对 x86_64 设备运行 ARM64 OCR 加入限制，API 37 Release 测试页操作后返回设置，未观察到新崩溃。需在原生 ARM64 设备测试，不能据此确认所有 ROM 行为。
