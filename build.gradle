@@ -2,3 +2,14 @@ plugins {
     id 'com.android.application' version '9.2.0' apply false
     id 'com.android.library' version '9.2.0' apply false
 }
+subprojects {
+    tasks.withType(Test).configureEach {
+        systemProperty 'file.encoding', 'UTF-8'
+    }
+}
+// Gradle 9.4 test workers on GBK Windows cannot decode non-ASCII class paths.
+if (System.getProperty('os.name').startsWith('Windows') && !rootDir.path.matches('\\p{ASCII}+')) {
+    def out = new File(gradle.gradleUserHomeDir, "moyu-build/" + Integer.toHexString(rootDir.path.hashCode()))
+    subprojects { p -> p.layout.buildDirectory.set(new File(out,p.name)) }
+    println "Module output: $out"
+}

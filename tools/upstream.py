@@ -50,6 +50,9 @@ if '--native' in sys.argv:
     dst=Path(os.getenv('MOYU_NATIVE',str(Path.home()/'moyu-native-83fa8845')))
     dst.mkdir(exist_ok=True)
     extract(z,prefix+'third_party/librime/trime/app/src/main/jni/',dst/'jni')
+    archive=download(cache/'rime.zip','https://codeload.github.com/rime/librime/zip/33e78140250125871856cdc5b42ddc6a5fcd3cd4','921010c5398817aadf9cc9181911a706c946bbd3afd2f73b7cfc2811bdb422b1')
+    with zipfile.ZipFile(archive) as a:
+        extract(a,a.namelist()[0],dst/'jni/librime')
     def dep(item):
         name,repo,sha=item
         if name not in ['glog','yaml-cpp','leveldb','marisa-trie','googletest']: return
