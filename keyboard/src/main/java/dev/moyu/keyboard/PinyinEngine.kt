@@ -9,14 +9,22 @@ import java.util.zip.ZipInputStream
 import kotlinx.coroutines.*
 
 data class Composition(val raw:String="",val display:String="",val words:List<String> = emptyList(),
-                       val output:String="",val offset:Int=0,val preview:String="")
+                       val output:String="",val offset:Int=0,val preview:String="",
+                       val caret:Int=0,val hasMore:Boolean=false)
 
-internal object PinyinEngine {
+object PinyinEngine {
     private val serial=Executors.newSingleThreadExecutor { Thread(it,"moyu-pinyin") }.asCoroutineDispatcher()
     private var ready=false
     private var english=listOf<String>()
     private var owner=0L
     private const val schema="weike_pinyin"
+    /** Called after an adapter/native exception; all teardown and startup remains on the JNI worker. */
+    suspend fun restart(ctx:Context) = withContext(serial) {
+        ready=false
+        owner=0L
+        runCatching { Rime.clearRimeComposition();Rime.exitRime() }
+        start(ctx)
+    }
     suspend fun start(ctx:Context) = withContext(serial) {
         if(ready) return@withContext true
         runCatching {
@@ -69,7 +77,15 @@ internal object PinyinEngine {
         val i=english.binarySearch(prefix).let { if(it<0) -it-1 else it }
         english.subList(i,english.size).asSequence().takeWhile { it.startsWith(prefix) }.take(8).toList()
     }
-    suspend fun run(id:Long, keys:String="", pick:Pair<Int,String>?=null, offset:Int=0, reset:Boolean=false) = withContext(serial) {
+    private fun snapshot(output:String="", offset:Int=0, limit:Int=9):Composition {
+        val context=Rime.getRimeContext()
+        val start=offset.coerceAtLeast(0)
+        val count=limit.coerceIn(2,33)
+        val words=if(context.input.isEmpty()) emptyList() else Rime.getRimeCandidates(start,count).map { it.text }
+        return Composition(context.input,context.composition.preedit.orEmpty().ifEmpty {context.input},
+            words,output,start,context.composition.commitTextPreview.orEmpty(),context.caretPos,words.size>=count)
+    }
+    suspend fun run(id:Long, keys:String="", pick:Pair<Int,String>?=null, offset:Int=0, reset:Boolean=false, move:Int=0, limit:Int=9) = withContext(serial) {
         check(ready)
         if(owner!=id || reset) {
             owner=id
@@ -77,7 +93,7 @@ internal object PinyinEngine {
             Rime.getRimeCommit()
         }
         val output=StringBuilder()
-        if(pick!=null && Rime.getRimeCandidates(pick.first,1).firstOrNull()?.text==pick.second) {
+        if(pick!=null && pick.first>=0 && Rime.getRimeCandidates(pick.first,1).firstOrNull()?.text==pick.second) {
             Rime.selectRimeCandidate(pick.first,true)
             output.append(Rime.getRimeCommit().text.orEmpty())
         }
@@ -87,8 +103,35 @@ internal object PinyinEngine {
             output.append(committed)
             if(!handled && ch!='\b' && committed.isEmpty()) output.append(ch)
         }
-        val context=Rime.getRimeContext()
-        val words=if(context.input.isEmpty()) emptyList() else Rime.getRimeCandidates(offset,9).map { it.text }
-        Composition(context.input,context.composition.preedit.orEmpty().ifEmpty {context.input},words,output.toString(),offset,context.composition.commitTextPreview.orEmpty())
+        repeat(kotlin.math.abs(move.coerceIn(-128,128))) {
+            Rime.processRimeKey(if(move<0) 0xff51 else 0xff53,0)
+            output.append(Rime.getRimeCommit().text.orEmpty())
+        }
+        snapshot(output.toString(),offset,limit)
+    }
+
+    /** Explicitly flush before punctuation/language changes. A normal candidate tap must use run(pick)
+     * instead: Rime can select only part of a sentence and still own the remaining input. */
+    suspend fun finish(id:Long, raw:Boolean=false) = withContext(serial) {
+        check(ready)
+        if(owner!=id) return@withContext Composition()
+        var state=snapshot()
+        val output=StringBuilder()
+        if(raw) output.append(state.raw)
+        else {
+            // Bounded even for a malfunctioning engine; never reset after just one partial selection.
+            var count=0
+            while(state.raw.isNotEmpty() && count++<256) {
+                val before=state
+                if(state.words.isEmpty() || !Rime.selectRimeCandidate(0,true)) break
+                output.append(Rime.getRimeCommit().text.orEmpty())
+                state=snapshot()
+                if(state.raw==before.raw && state.display==before.display && state.preview==before.preview) break
+            }
+            if(state.raw.isNotEmpty()) output.append(state.preview.ifEmpty { state.raw })
+        }
+        Rime.clearRimeComposition()
+        Rime.getRimeCommit()
+        Composition(output=output.toString())
     }
 }

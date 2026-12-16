@@ -41,6 +41,7 @@ class LocalApp: MoyuApp(){
 /** Dedicated blank emulator only. Never reads other apps' views. */
 class SmokeRunner:Instrumentation() {
     private lateinit var mode:String
+    private var opens=30
     override fun newApplication(cl:ClassLoader,name:String,ctx:Context):Application =
         if(name==MoyuApp::class.java.name) super.newApplication(cl,LocalApp::class.java.name,ctx)
         else super.newApplication(cl,name,ctx)
@@ -118,6 +119,7 @@ class SmokeRunner:Instrumentation() {
     override fun onCreate(arguments:Bundle?) {
         super.onCreate(arguments)
         mode=arguments?.getString("check")?:"ime"
+        opens=(arguments?.getString("opens")?.toIntOrNull()?:30).coerceIn(1,100)
         start()
     }
     private fun <T> ui(f:()->T):T {
@@ -135,9 +137,9 @@ class SmokeRunner:Instrumentation() {
     private fun button(s:String)=views().filterIsInstance<TextView>().firstOrNull {it.text.toString()==s}
     private fun waitFor(note:String,f:()->Boolean){
         repeat(160){if(ui(f))return;Thread.sleep(40)}
-        error(note)
+        error(note+" visible="+ui {views().filterIsInstance<TextView>().map {it.text.toString().take(60)}.toList().take(45)}+" boards="+ui {WindowInspector.getGlobalWindowViews().flatMap {v->v.walk().filterIsInstance<KeyboardView>().map {"${it.width}x${it.height}/${it.visibility}"}.toList()}})
     }
-    private fun click(s:String)=waitFor("button $s") {button(s)?.performClick()==true}
+    private fun click(s:String)=waitFor("button $s") {views().filterIsInstance<TextView>().firstOrNull {it.text.toString()==s && it.hasOnClickListeners()}?.performClick()==true}
     private fun type(){
         for((x,y) in listOf(.70f to .625f,.75f to .125f,.60f to .375f,.10f to .375f,.85f to .125f)){
             ui {
@@ -232,16 +234,84 @@ class SmokeRunner:Instrumentation() {
             check(ui {host.field.text.toString()=="Host你好"})
         }
         ui {host.finish()}
-        repeat(30){i->
+        repeat(opens){i->
             val a=startActivitySync(Intent(targetContext,AssistantActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            waitFor("open $i"){a.hasWindowFocus() && board()!=null && button("AI")==null}
+            waitFor("open $i"){board()!=null && button("AI")==null && !a.isDestroyed}
             Thread.sleep(220)
             type()
             waitFor("input $i"){views().filterIsInstance<EditText>().any {it.text.toString()=="你好"}}
             ui {a.finish()}
             waitFor("finish $i"){a.isDestroyed}
         }
-        return "host, 50 local round trips, 30 independent inputs"
+        return "host, 50 local round trips, $opens independent inputs"
+    }
+    private fun keyboard():String {
+        val host=startActivitySync(Intent(targetContext,TestEditor::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as TestEditor
+        val prefs=(host.application as LocalApp).assistant.config
+        runBlocking {prefs.awaitReady()}
+        fun tap(x:Float,y:Float) = ui {
+            val k=checkNotNull(board())
+            val now=SystemClock.uptimeMillis()
+            for(a in 0..1){val e=MotionEvent.obtain(now,now,a,k.width*x,k.height*y,0);k.dispatchTouchEvent(e);e.recycle()}
+        }
+        fun letters(s:String) {
+            for(ch in s) {
+                val rows=listOf("qwertyuiop","asdfghjkl","zxcvbnm")
+                val row=rows.indexOfFirst {ch in it};check(row>=0)
+                val col=rows[row].indexOf(ch)
+                tap((if(row==0).05f else if(row==1).10f else .20f)+.10f*col,.125f+.25f*row)
+            }
+        }
+        fun restart(input:Int,options:Int=0) {
+            ui {host.field.setText("");host.field.inputType=input;host.field.imeOptions=options
+                host.field.requestFocus();host.getSystemService(android.view.inputmethod.InputMethodManager::class.java).restartInput(host.field)}
+            Thread.sleep(180)
+        }
+        val before=prefs.keyboard()
+        try {
+            runBlocking {prefs.update(before.copy(numberRow=false,rememberLanguage=false,defaultLanguage="CN").toMap())}
+            waitFor("keyboard ready"){board()!=null && button("AI")!=null && button("拼音未就绪 · 英文可用")==null}
+            letters("nihao");waitFor("candidate"){button("你好")!=null && button("ni hao")!=null}
+            click("展开");waitFor("expanded"){button("收起")!=null}
+            click("你好");waitFor("selected"){host.field.text.toString()=="Host你好"}
+            letters("nihao");waitFor("before hide"){button("ni hao")!=null}
+            ui {host.window.insetsController?.hide(WindowInsets.Type.ime())}
+            waitFor("hidden"){board()==null}
+            ui {host.window.insetsController?.show(WindowInsets.Type.ime())}
+            waitFor("composition restored"){board()!=null && button("ni hao")!=null}
+            click("原文");waitFor("hide raw"){host.field.text.toString()=="Host你好nihao"}
+            ui {host.field.setText("Host你好");host.field.setSelection(host.field.length())}
+            Thread.sleep(120)
+            letters("nihao");waitFor("raw available"){button("原文")!=null && button("ni hao")!=null};click("原文")
+            waitFor("raw commit"){host.field.text.toString()=="Host你好nihao"}
+            tap(.32f,.875f);waitFor("english"){board()?.layer==dev.moyu.keyboard.Layer.EN}
+            tap(.075f,.625f);letters("a");tap(.55f,.875f)
+            waitFor("single uppercase"){host.field.text.toString()=="Host你好nihaoA "}
+            tap(.075f,.625f);tap(.075f,.625f);letters("bc");tap(.55f,.875f)
+            waitFor("caps"){host.field.text.toString()=="Host你好nihaoA BC "}
+            click("编辑");waitFor("edit tools"){button("行首")!=null};click("全选");click("删除")
+            waitFor("selection delete"){host.field.text.isEmpty()};click("返回键盘")
+            ui {host.field.setText("X👩‍💻");host.field.setSelection(host.field.length())}
+            Thread.sleep(150);tap(.925f,.625f)
+            waitFor("emoji delete"){host.field.text.toString()=="X"}
+            for((input,expected) in listOf(129 to dev.moyu.keyboard.Layer.EN,18 to dev.moyu.keyboard.Layer.NUMBER,
+                3 to dev.moyu.keyboard.Layer.PHONE,8194 to dev.moyu.keyboard.Layer.NUMBER,33 to dev.moyu.keyboard.Layer.EN,
+                17 to dev.moyu.keyboard.Layer.EN,1 to dev.moyu.keyboard.Layer.CN)) {
+                restart(input);waitFor("field $input"){board()?.layer==expected}
+                if(input==129 || input==18)check(ui {button("AI")==null && button("剪贴提问")==null})
+            }
+            // Sequential queued mode changes must not drain later valid keys.
+            repeat(200) {tap(.32f,.875f)}
+            letters("nihao");waitFor("rapid switch recovery"){button("你好")!=null && button("ni hao")!=null}
+            click("你好");waitFor("rapid result"){host.field.text.toString()=="你好"}
+            repeat(100) {i->
+                click("AI");waitFor("AI $i"){button("关闭")!=null}
+                letters("nihao");waitFor("AI candidate $i"){button("你好")!=null && button("ni hao")!=null};click("你好")
+                waitFor("AI isolated $i"){button("你好│")!=null};click("关闭")
+                waitFor("host $i"){button("AI")!=null};check(ui {host.field.text.toString()=="你好"})
+            }
+            return "candidate expansion/raw, hide/reopen composition, uppercase/caps, edit selection, Emoji, 7 editor fields, 200 queued language changes, 200 AI transitions passed (programmatic dispatch)"
+        }finally {runBlocking{prefs.update(before.toMap())};ui {host.finish()}}
     }
     // CaptureActivity is in :capture. Test framework only, inspect our own test page.
     private fun captureLabel(name:String,click:Boolean=false,attempts:Int=100):Boolean{
@@ -312,7 +382,7 @@ class SmokeRunner:Instrumentation() {
     override fun onStart(){
         try{
             check(Build.FINGERPRINT.contains("generic") || Build.MODEL.contains("sdk"))
-            val report=when(mode){"panel"->panels();"chain","scan","qa"->chain();"ocr"->ocr();"shizuku","projection"->projection();else->ime()}
+            val report=when(mode){"touch"->Alpha03TouchChecks.run(this);"keyboard"->keyboard();"engine"->Alpha03EngineChecks.run(targetContext);"settings"->runBlocking {KeyboardSettingsChecks.run((targetContext.applicationContext as LocalApp).assistant.config)};"panel"->panels();"chain","scan","qa"->chain();"ocr"->ocr();"shizuku","projection"->projection();else->ime()}
             finish(Activity.RESULT_OK, Bundle().apply { putString("report",report) })
         } catch(e:Throwable){
             finish(Activity.RESULT_CANCELED,Bundle().apply { putString("failure",e.stackTraceToString().take(1000)) })

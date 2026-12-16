@@ -152,17 +152,55 @@ class MainActivity:Activity(){
             "首页"->home()
             "模型"->models()
             "编辑模型"->edit(p)
-            "键盘"->card("输入体验") {
-                select("外观",listOf("跟随系统","浅色","深色"),cfg["theme","跟随系统"],"theme")
-                slider("键区高度","height",160,300,224," dp")
-                setting("按键震动","vibrate",true)
-                label("中文全拼和英文候选均来自内置词库。按键不会上传，默认关闭词库学习。",14,sub)
-                field("试输入 · 仅在当前页保留",lines=4).imeOptions=0
-            }
+            "键盘"->keyboardSettings()
             "悬浮球"->bubble()
             "截图识别"->capture()
             "答案处理"->policies()
             "隐私与诊断"->privacy()
+        }
+    }
+    private fun keyboardSettings(){
+        val prefs=cfg.keyboard()
+        card("布局与外观") {
+            select("外观",listOf("跟随系统","浅色","深色"),prefs.theme,"theme")
+            slider("竖屏键区高度","height",160,320,prefs.heightDp," dp")
+            slider("横屏键区高度","keyboard.landscapeHeight",120,240,prefs.landscapeHeightDp," dp")
+            slider("按键字号","keyboard.fontSize",16,28,prefs.fontSizeSp," sp")
+            select("按键间距（dp）",listOf("0.0","1.0","2.0","2.5","3.0","4.0","5.0","6.0","7.0","8.0"),prefs.gapDp.toString(),"keyboard.gap")
+            slider("底部额外安全区","keyboard.bottomInset",0,48,prefs.bottomInsetDp," dp")
+            setting("独立数字行","keyboard.numberRow",false)
+            setting("显示长按副字符","keyboard.secondaryHints",true)
+            label("高度随可用屏幕空间收缩，安全区是在系统导航栏之外额外增加的留白。",13,sub)
+        }
+        card("触摸与反馈") {
+            setting("按键震动","vibrate",true)
+            slider("震动强度","keyboard.vibrationStrength",0,100,prefs.vibrationStrength,"%")
+            setting("字符预览气泡","keyboard.preview",false)
+            slider("长按触发时间","keyboard.longPressMs",250,800,prefs.longPressMs," ms")
+            setting("空格左右滑动移动光标","keyboard.spaceCursor",true)
+            label("空格点击确认首候选或输入空格；滑动只移动光标。退格长按连续删除，移出或抬手停止。",13,sub)
+        }
+        card("语言与隐私") {
+            val language=select("默认输入语言",listOf("中文","英文"),if(prefs.defaultLanguage=="EN")"英文" else "中文")
+            language.onItemSelectedListener=object:AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent:AdapterView<*>?)=Unit
+                override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){
+                    val value=if(position==1)"EN" else "CN"
+                    if(value!=cfg.keyboard().defaultLanguage)cfg.set("keyboard.defaultLanguage",value)
+                }
+            }
+            setting("记忆上次输入语言","keyboard.rememberLanguage",true)
+            label("普通输入完全离线，不保存输入历史。用户词频学习保持关闭；密码及敏感字段不显示词库候选或获取 AI 内容。",14,sub)
+        }
+        card("试用与恢复") {
+            label("设置保存后会应用到键盘。只恢复键盘偏好，保留模型、截图及悬浮球设置。",13,sub)
+            field("试输入 · 仅在当前页保留",lines=4).imeOptions=0
+            button("恢复键盘默认设置") {
+                AlertDialog.Builder(this@MainActivity).setMessage("恢复键盘布局、触摸和语言默认设置？")
+                    .setNegativeButton("取消",null).setPositiveButton("恢复"){_,_->
+                        scope.launch {cfg.update(KeyboardPreferences().toMap());show("键盘")}
+                    }.show()
+            }
         }
     }
     private fun home(){
