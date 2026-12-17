@@ -14,4 +14,8 @@
 
 [重构计划](docs/00-project/墨蛟输入法助手_重构计划书.md) · [构建](docs/03-development/BUILD.md) · [测试报告](docs/04-testing/ASSISTANT_BETA01.md) · [已知问题](docs/05-delivery/KNOWN_ISSUES.md) · [隐私](docs/05-delivery/API配置与隐私说明.md)
 
-本地公测构建，未上传。GPL-3.0-or-later，凭据存储派生自 Vertick，详见 NOTICE 和 THIRD_PARTY_NOTICES.md。HanakoAI 仅参考设计。
+[下载签名 APK（12.47 MiB）](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/download/v0.2.0-beta01/MojiaoAssistant-v0.2.0-beta01-arm64-release.apk) · [公测发布、源码与校验文件](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/tag/v0.2.0-beta01)
+
+**真机验证**　已在 ColorOS 17 真机上完成测试（用户反馈）。[查看测试范围](docs/04-testing/ASSISTANT_BETA01.md)
+
+GPL-3.0-or-later，凭据存储派生自 Vertick，详见 NOTICE 和 THIRD_PARTY_NOTICES.md。HanakoAI 仅参考设计。

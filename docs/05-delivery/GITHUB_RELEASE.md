@@ -1,4 +1,10 @@
-> 旧版资料。0.2 已移除键盘与 Rime，现行说明见 [工程指引](../README.md)。
+# 墨蛟输入法助手 v0.2.0-beta01
+
+[预发布页面](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/tag/v0.2.0-beta01) · [APK](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/download/v0.2.0-beta01/MojiaoAssistant-v0.2.0-beta01-arm64-release.apk)
+
+升级前先选择其他键盘。同包名同签名，版本代码 5。已在 ColorOS 17 真机上完成测试（用户反馈）。
+
+APK SHA-256 为 `ac31ba84a5d236c88d4586fb55bfea07875b0c3d76269296e7795cbae65bcb2d`。源码包与其他附件见 SHA256SUMS.txt。
 
 ---
 

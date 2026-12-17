@@ -1,3 +1,5 @@
+已在 ColorOS 17 真机上完成测试（用户反馈）。
+
 [本版模拟器结果](ASSISTANT_BETA01.md) · [真机矩阵](../05-delivery/ColorOS17真机复测清单.md)
 
 ---
