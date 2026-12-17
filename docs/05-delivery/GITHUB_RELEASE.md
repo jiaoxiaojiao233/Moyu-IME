@@ -1,3 +1,9 @@
+> 旧版资料。0.2 已移除键盘与 Rime，现行说明见 [工程指引](../README.md)。
+
+---
+
+以下为旧版输入法历史记录，仅用于追溯。
+
 # GitHub 仓库与公测发布
 
 仓库：https://github.com/jiaoxiaojiao233/Moyu-IME

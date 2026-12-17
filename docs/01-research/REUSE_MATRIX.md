@@ -1,3 +1,9 @@
+> 旧版资料。0.2 已移除键盘与 Rime，现行说明见 [工程指引](../README.md)。
+
+---
+
+以下为旧版输入法历史记录，仅用于追溯。
+
 # 固定版本与复用
 
 - Vertick 的 WeikeInputMethodService 同时包含输入、语音、剪贴和历史。新服务仅实现编辑生命周期与按键协调。保留 RimeNative ABI、预编译表与英文基础表，改编 RimePinyinDecoder 和 QWERTY 几何。SecureSecretStore 改用独立命名空间，加入配置 ID 的 GCM 附加认证。删除原有语音、在线字典、统计、剪贴历史和更新逻辑。

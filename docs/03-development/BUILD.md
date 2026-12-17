@@ -1,12 +1,12 @@
-# 构建
+# 构建墨蛟输入法助手
 
-Windows 使用 JDK 17，JAVA_HOME 指向 JDK，ANDROID_HOME 指向 Android SDK。安装 platforms;android-37.0、build-tools;36.0.0、platform-tools。首次 Gradle 构建需要能访问 Google Maven、Maven Central 和 Gradle 分发站。已自带 JNI、词表、OCR AAR 与模型。日常构建无需 NDK 或网络下载模型。
+配置 JAVA_HOME 为 JDK 17、ANDROID_HOME 为 Android SDK，安装 platforms;android-37.0、build-tools;36.0.0 和 platform-tools。OCR AAR 与识别数据在仓库内。首次构建需下载 Gradle 及 Maven 依赖。
 
-```powershell
-.\gradlew.bat clean testDebugUnitTest lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
-.\gradlew.bat :app:assembleRelease :app:inventory
-```
+~~~powershell
+.\gradlew.bat testDebugUnitTest lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :app:inventory
+.\tools\emulator.ps1 -Serial emulator-5560 -Check qa
+~~~
 
-AGP 9.2.0 内置 Kotlin，Wrapper 9.4.1。模块产物通常在 app/build/outputs/apk。Windows 非 ASCII 工作目录会重定向到用户 Gradle 缓存中的 moyu-build/<路径哈希>。inventory 输出 release/artifacts.txt 标识 app 构建目录，打包后移除该绝对路径。Debug 包名 dev.moyu.ime.debug，正式构建 dev.moyu.ime。未配置密钥时只能得到未签名 Release。
+仅使用空白专用 Moyu_API 系列模拟器和系统键盘。检查脚本不切换输入法。中文路径的实际输出目录见 release/artifacts.txt。正式包 dev.moyu.ime，调试包增加 .debug。未配置签名时 Release 未签名。
 
-发布使用 tools/release.ps1。需要干净的本地 Git 提交、Python 3、签名文件和原生源码归档缓存。普通 Git 克隆先运行 python tools/upstream.py --native 与 tools/native.ps1 补齐缓存。源码 ZIP 解压即可运行 Gradle，重新制作源码 ZIP 需要先将工程初始化到 Git。CI 定义在 .github/workflows/build.yml，尚未推送或执行远程任务。
+在不含探针的干净源码提交上执行 tools/release.ps1。要求原本机签名和 Python 3。输出 release/assistant-beta01，含 APK、源码、SBOM、签名和校验记录。保留旧目录。打包脚本只归档 Git 提交，源码 ZIP 可直接构建，重新归档需 Git。无需旧词库、Boost 或 Rime 构建缓存。

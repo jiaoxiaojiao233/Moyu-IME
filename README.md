@@ -1,25 +1,17 @@
-# 墨语输入法
+# 墨蛟输入法助手 · 0.2.0-beta01
 
-面向 Android 15–17、ARM64 的中文全拼与主动 AI 问答输入法。当前版本 0.1.0-beta01，优先保留备用输入法。
+**旧版用户先启用并切换到手机自带或其他可用键盘，再覆盖安装。** 新版已移除墨语键盘。无需卸载，保留原模型、密钥身份与有效设置。不要清除应用数据。Android 15–17，ARM64。
 
-[下载公测 APK](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/download/v0.1.0-beta01/Moyu-v0.1.0-beta01-arm64-release.apk) · [Release、完整源码与校验文件](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/tag/v0.1.0-beta01)
+1. 打开首页，在「管理模型」填写可信 HTTPS 地址、模型及密钥。阅读并开启主动提交授权。点击「开始提问」即可使用当前键盘，无需悬浮权限。
+2. 在「管理悬浮球」按需授权并开启。默认单击提问，双击处理剪贴板，长按截图。回答期间长按取消，点击查看进度。可在常驻通知中关闭。
+3. 「输入与窗口」允许设置键盘避让、底部预留和回答布局。无法获取键盘高度时预留值常驻生效。横屏或窄屏可滚动面板和按钮行。
+4. 双击默认仅预填。开启「允许双击快捷提交」后，双击设为剪贴板时，普通文字会直接发送到所选模型。敏感检测可能漏判。读不到或疑似敏感内容时请核对并手动粘贴。不要提交密码、验证码或未经同意的内容。
+5. 「复制并返回」将完整回答写入剪贴板并关闭窗口，请自行在原应用粘贴。首次返回通常收起键盘，再次返回关闭。关闭会丢弃未提交草稿。
+6. 在支持的应用中选中文字，点「墨蛟 AI」，可编辑提问后提交。点击「替换原文」会把本次完整回答交给调用方处理。只读场景请复制。选文窗口关闭后独立会话清除。
+7. 截图须主动触发。默认先预览，OCR 识别在本地完成，识别文字仍发给模型。关闭 OCR 时上传图片。两种截图后端不会自动切换。
 
-可以同签名覆盖安装 alpha03，无需卸载。需要离线原生依赖源码时，请下载 Release 附带的 `Moyu-v0.1.0-beta01-source.zip`；GitHub 自动生成的源码 ZIP 不含被 Git 忽略的原生归档缓存。克隆仓库后构建请按[构建说明](docs/03-development/BUILD.md)准备缓存。
+## 工程与验证
 
-beta01 修复 AI 窗口焦点与粘贴，新增真实可编辑输入框和系统选区操作。可同签名覆盖 alpha03，适用于公测和长期实际使用测试；操作与反馈见[公测说明](docs/05-delivery/公测与长期测试说明.md)，本版证据见[测试报告](docs/04-testing/BETA01_TEST_REPORT.md)。
+[重构计划](docs/00-project/墨蛟输入法助手_重构计划书.md) · [构建](docs/03-development/BUILD.md) · [测试报告](docs/04-testing/ASSISTANT_BETA01.md) · [已知问题](docs/05-delivery/KNOWN_ISSUES.md) · [隐私](docs/05-delivery/API配置与隐私说明.md)
 
-## 开始使用
-
-1. 安装签名 APK，打开墨语，在系统中启用并选择输入法。保留原输入法作为回退。
-2. 首页「试用键盘」输入 nihao，点候选「你好」。普通输入无需配置网络、Shizuku 或悬浮权限。
-3. 「管理模型」中填写 HTTPS 地址、模型 ID、API Key，按需测试和保存。首页阅读并开启发送说明。
-4. 工具栏 AI 和悬浮球使用同一紧凑问答面板。长回答可滚动阅读，竖屏可手动展开。开启悬浮球后，单击问答、双击剪贴提问、长按截图。可在偏好设置里重新分配。
-5. 首次截图可先用「截图识别」里的本地测试页。请先阅读[隐私与模型设置](docs/05-delivery/API配置与隐私说明.md)。
-
-键盘长按、候选展开、滑动光标及偏好默认值见[键盘操作说明](docs/05-delivery/键盘操作说明.md)。[ColorOS 17 复测清单](docs/05-delivery/ColorOS17真机复测清单.md)全部等待真机执行，不代表已经通过。
-
-## 工程入口
-
-[构建](docs/03-development/BUILD.md) · [原生依赖](docs/03-development/NATIVE_BUILD.md) · [版本状态](docs/00-project/CURRENT_STATUS.md) · [验收证据](docs/04-testing/TEST_RESULTS.md) · [已知问题](docs/05-delivery/KNOWN_ISSUES.md) · [文档索引](docs/README.md)
-
-本项目继承 Vertick-IME 部分实现，使用 GPL-3.0-or-later。详见 LICENSE、NOTICE 和 THIRD_PARTY_NOTICES.md。HanakoAI 仅作交互参考。
+本地公测构建，未上传。GPL-3.0-or-later，凭据存储派生自 Vertick，详见 NOTICE 和 THIRD_PARTY_NOTICES.md。HanakoAI 仅参考设计。

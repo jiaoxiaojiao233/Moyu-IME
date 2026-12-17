@@ -1,3 +1,9 @@
+[本版模拟器结果](ASSISTANT_BETA01.md) · [真机矩阵](../05-delivery/ColorOS17真机复测清单.md)
+
+---
+
+以下为历史版本记录。
+
 # 设备矩阵与真机待验
 
 alpha03 的输入与紧凑面板自动化已在以下三个 AVD 运行，范围和失败记录见 ALPHA03_TEST_REPORT.md；Shizuku/投影/OCR 仍是下表的历史专项证据。ColorOS17 真机全部按新清单待复测，不能沿用旧版本反馈标为新版通过。

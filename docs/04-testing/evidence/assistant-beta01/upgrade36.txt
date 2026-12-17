@@ -1,0 +1,62 @@
+‹   墨语输入法 [33,117][687,199]
+模型 [33,199][687,300]
+添加模型 [33,300][687,390]
+MigrationTest [64,434][656,499]
+demo   ·   https://test.invalid/v1 [64,499][656,557]
+✓  当前文本模型 [64,557][656,647]
+编辑与测试 [64,647][656,737]
+
+    appId=10228
+    versionCode=4 minSdk=35 targetSdk=37
+    versionName=0.1.0-beta01
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+Performing Streamed Install
+Success
+    appId=10228
+    versionCode=5 minSdk=35 targetSdk=37
+    versionName=0.2.0-beta01
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+Starting: Intent { cmp=dev.moyu.ime/dev.moyu.app.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: dev.moyu.ime/dev.moyu.app.MainActivity
+TotalTime: 378
+WaitTime: 381
+Complete
+墨蛟输入法助手 [33,117][687,218]
+沿用当前输入法   ·   随时提问 [33,218][687,282]
+墨语已升级为墨蛟 [64,326][656,393]
+新版已移除自带键盘。请使用系统或其他输入法，原模型与偏好继续沿用。 [64,393][656,498]
+知道了 [64,498][656,588]
+AI 问答 [64,658][656,725]
+文本  MigrationTest    /    视觉  未配置 [64,725][656,786]
+允许发送主动提交的问题 [64,786][656,876]
+模型服务商可能保留内容。视觉模式发送图片，离线 OCR 模式只发送文字。 [64,876][656,971]
+管理模型 [64,971][656,1061]
+开始提问 [64,1061][656,1151]
+悬浮球 · 未运行 [64,1221][656,1288]
+未授权，仍可从首页提问 [64,1288][656,1352]
+管理悬浮球 [64,1352][656,1442]
+
+‹   墨蛟输入法助手 [33,117][687,199]
+模型 [33,199][687,300]
+添加模型 [33,300][687,390]
+MigrationTest [64,434][656,499]
+demo   ·   https://test.invalid/v1 [64,499][656,557]
+✓  当前文本模型 [64,557][656,647]
+编辑与测试 [64,647][656,737]
+MigrationTest [26,754][236,829]
+清空 [236,754][315,829]
+关闭 [315,754][394,829]
+Mojiao [26,831][488,910]
+粘贴 [488,833][567,908]
+提问 [573,837][686,905]
+MigrationTest [26,1270][236,1345]
+清空 [236,1270][315,1345]
+关闭 [315,1270][394,1345]
+Mojiao [26,1347][488,1426]
+粘贴 [488,1349][567,1424]
+提问 [573,1353][686,1421]
+墨蛟输入法助手 [33,117][687,218]
+沿用当前输入法   ·   随时提问 [33,218][687,282]

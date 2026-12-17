@@ -1,3 +1,13 @@
+# 墨蛟输入法助手 0.2.0-beta01 · code 5
+
+已移除自研 IME，发布路径 release/assistant-beta01。保留包名与签名，升级前切换到其他键盘。悬浮球、独立面板、复制返回、选文回传及按需快捷提交已实现。15 项 JVM、五模块 Lint 零错误、三版模拟器 QA 已完成，API 35 曾超时。未上传 GitHub。下一步 ColorOS 17 真机验证。
+
+[重构计划](墨蛟输入法助手_重构计划书.md) · [测试报告](../04-testing/ASSISTANT_BETA01.md)
+
+---
+
+以下为历史版本记录。
+
 # v0.1.0-beta01 · 2026-12-17
 
 - GitHub 公开仓库与公测下载入口：https://github.com/jiaoxiaojiao233/Moyu-IME ，版本 v0.1.0-beta01 标记为预发布；仓库上传说明见 docs/05-delivery/GITHUB_RELEASE.md。

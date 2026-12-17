@@ -1,0 +1,7 @@
+INSTRUMENTATION_RESULT: failure=java.lang.IllegalStateException: window
+	at dev.moyu.checks.SmokeRunner.waitFor(SmokeRunner.kt:161)
+	at dev.moyu.checks.SmokeRunner.chain(SmokeRunner.kt:70)
+	at dev.moyu.checks.SmokeRunner.onStart(SmokeRunner.kt:233)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2594)
+
+INSTRUMENTATION_CODE: 0

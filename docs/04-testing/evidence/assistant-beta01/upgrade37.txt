@@ -1,0 +1,20 @@
+
+    appId=10237
+    versionCode=3 minSdk=35 targetSdk=37
+    versionName=0.1.0-alpha03
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+Performing Streamed Install
+Success
+    appId=10237
+    versionCode=5 minSdk=35 targetSdk=37
+    versionName=0.2.0-beta01
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+Starting: Intent { cmp=dev.moyu.ime/dev.moyu.app.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: dev.moyu.ime/dev.moyu.app.MainActivity
+TotalTime: 673
+WaitTime: 693
+Complete
+

@@ -1,0 +1,2 @@
+INSTRUMENTATION_RESULT: report=100 focus cycles, host unchanged, copy/return, quick opt-in, sensitive block, editable and readonly selection passed
+INSTRUMENTATION_CODE: -1
