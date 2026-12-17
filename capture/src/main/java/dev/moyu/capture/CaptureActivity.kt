@@ -39,7 +39,7 @@ class CaptureActivity:Activity() {
             }
             page.addView(TextView(this).apply {
                 setTextColor(Color.BLACK);textSize=22f;gravity=Gravity.CENTER
-                text="墨语截图测试\n请选择正确答案\nA. 12   B. 34   C. 56   D. 78"
+                text="墨蛟截图测试\n请选择正确答案\nA. 12   B. 34   C. 56   D. 78"
             })
             val method=intent.getStringExtra("backend")
             page.addView(Button(this).apply {

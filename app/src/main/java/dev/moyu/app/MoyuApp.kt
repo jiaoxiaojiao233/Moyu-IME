@@ -13,17 +13,35 @@ import kotlinx.coroutines.flow.*
 import java.security.MessageDigest
 
 open class MoyuApp:Application(),AppServices {
+    private val panels=MutableStateFlow(false)
+    override val panelVisible=panels.asStateFlow()
+    private var count=0
+    fun panelChanged(delta:Int){ count+=delta;panels.value=count>0 }
+    fun selectionSession()=Coordinator(this,::client,true)
+    override fun onCreate(){
+        super.onCreate()
+        if(getProcessName()==packageName) CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                val dir=java.io.File(noBackupFilesDir,"rime-v2")
+                if(dir.canonicalFile==dir && dir.isDirectory)
+                    java.nio.file.Files.walk(dir.toPath()).use { paths ->
+                        paths.sorted(Comparator.reverseOrder()).forEach { java.nio.file.Files.deleteIfExists(it) }
+                    }
+            }
+        }
+    }
     protected open fun client()=ChatClient()
-    override val assistant by lazy { Coordinator(this, ::client) }
+    override val assistant:Coordinator by lazy { Coordinator(this, ::client) }
 }
 
 internal fun digest(text:String)=MessageDigest.getInstance("SHA-256")
     .digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
 fun Context.notice(s:String)=Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
-class Coordinator(private val app:Application, factory:()->ChatClient):Assistant {
+class Coordinator(private val app:Application, factory:()->ChatClient,private val isolated:Boolean=false):Assistant {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-    override val config=Settings(app)
+    override val config:Settings=if(isolated) (app as MoyuApp).assistant.config else Settings(app)
+    fun dispose(){clear();scope.cancel()}
     val secrets by lazy { SecureSecretStore(app) }
     private val client by lazy(factory)
     private val current=MutableStateFlow(AnswerState())
@@ -69,37 +87,38 @@ class Coordinator(private val app:Application, factory:()->ChatClient):Assistant
     override fun open(mode:String) {
         runCatching {app.startActivity(Intent(app,AssistantActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("mode",mode))}
-            .onFailure {app.notice("请从墨语首页打开问答")}
+            .onFailure {app.notice("请从墨蛟首页打开问答")}
     }
     private fun clip():String? = runCatching {
         val d=clipboard.primaryClip?:return null
         if(d.itemCount!=1 || d.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE)==true) return null
         val s=d.getItemAt(0).text?.toString()?:return null
-        if(s.length !in 1..32000 || s.isBlank() || Regex("(?i)验证码|密码|口令|password|otp|sk-[a-z\\d_-]{12,}|^\\s*\\d{4,8}\\s*$").containsMatchIn(s)) return null
+        if(!AssistantPolicy.canPrefill(s))return null
         s
     }.getOrNull()
-    override fun askClipboard() {
-        if(current.value.busy) {open("result");return}
-        val s=clip()
-        if(s==null) open("paste") else submit(QuestionInput(s,clipDigest=digest(s)))
+    override fun askClipboard(quick:Boolean) {
+        open(if(current.value.busy) "result" else if(quick) "quick" else "paste")
     }
     fun focusedClip()=clip()
     private fun write(text:String):Boolean = runCatching {
         if(text.toByteArray().size>256000) return false
-        val d=ClipData.newPlainText("墨语",text)
+        val d=ClipData.newPlainText("墨蛟",text)
         d.description.extras=PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true) }
         clipboard.setPrimaryClip(d);true
     }.getOrDefault(false)
-    override fun copy(){
+    override fun copy():Boolean{
         val s=current.value
-        if(s.text.isNotBlank() && !s.busy && !write(s.text)) app.notice("复制失败，请手动选取")
+        if(!s.complete || s.text.isBlank())return false
+        if(write(s.text))return true
+        app.notice("复制失败，请手动选取")
+        return false
     }
     override fun retry()=last?.let { start(it,true) }?:0L
     override fun submit(input:QuestionInput)=start(input,false)
     private fun start(q:QuestionInput,retry:Boolean):Long {
         if(current.value.busy){app.notice("请先取消当前请求");return 0}
         if(q.text.isBlank() || q.text.length>64000) return error("问题为空或过长")
-        if(!config.flag("consent")) return error("请在墨语首页确认模型发送说明")
+        if(!config.flag("consent")) return error("请在墨蛟首页确认模型发送说明")
         val turns=when {
             retry->retryHistory
             q.follow->history.toList()
@@ -139,7 +158,7 @@ class Coordinator(private val app:Application, factory:()->ChatClient):Assistant
                 while(history.size>10 || history.isNotEmpty() && history.sumOf {it.input.text.length+it.response.length}>48000) history.removeAt(0)
                 var badge=decision.badge
                 val toCopy=decision.copy
-                if(toCopy!=null && config.flag("auto")){
+                if(!isolated && toCopy!=null && config.flag("auto")){
                     val safe=if(q.clipDigest!=null) clip()?.let(::digest)==q.clipDigest else
                         runCatching { clipboard.primaryClipDescription?.timestamp?.let {it in 1..clipStart} == true }.getOrDefault(false)
                     badge=if(safe && write(toCopy)) "已复制" else "点复制"

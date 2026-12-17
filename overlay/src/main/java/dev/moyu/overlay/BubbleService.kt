@@ -25,6 +25,11 @@ class BubbleService:Service() {
     private var displayResult=false
     private var reset:Job?=null
     private var hidden=false
+    private var panel=false
+    private var keyboardHeight=0
+    private fun visibility(){
+        ball.visibility=if(hidden || panel) View.INVISIBLE else View.VISIBLE
+    }
     private fun px(n:Int)=(resources.displayMetrics.density*n).toInt()
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
@@ -38,7 +43,7 @@ class BubbleService:Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(channel,"悬浮问答",NotificationManager.IMPORTANCE_LOW))
         val exit=PendingIntent.getService(this,5,Intent(this,javaClass).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
-        startForeground(21,Notification.Builder(this,channel).setContentTitle("墨语悬浮球已开启")
+        startForeground(21,Notification.Builder(this,channel).setContentTitle("墨蛟悬浮球已开启")
             .setContentText("点此关闭悬浮球").setContentIntent(exit)
             .setSmallIcon(android.R.drawable.ic_dialog_info).setOngoing(true).build())
         ball=TextView(this).apply {
@@ -49,6 +54,13 @@ class BubbleService:Service() {
         touch()
         try { manager.addView(ball,params) }catch(_:Exception){stopSelf();return}
         running=true
+        ball.setOnApplyWindowInsetsListener { _,insets ->
+            val height=insets.getInsets(WindowInsets.Type.ime()).bottom
+            if(height!=keyboardHeight){keyboardHeight=height;update()}
+            insets
+        }
+        ball.requestApplyInsets()
+        scope.launch { (application as AppServices).panelVisible.collect { panel=it;visibility() } }
         scope.launch { prefs.data.collect {
             ratio=it["ratio"]?.toFloatOrNull()?.coerceIn(0f,1f)?:.36f
             right=prefs.flag("right",true)
@@ -58,7 +70,7 @@ class BubbleService:Service() {
         scope.launch { assistant.state.collect {
             reset?.cancel()
             hidden=it.busy && it.badge=="截图"
-            ball.visibility=if(hidden) View.INVISIBLE else View.VISIBLE
+            visibility()
             displayResult=!it.busy && it.badge!="AI"
             update()
             if(displayResult) reset=scope.launch {delay(9000);displayResult=false;update()}
@@ -67,8 +79,10 @@ class BubbleService:Service() {
     private fun bounds():Pair<Int,Int> {
         val m=manager.currentWindowMetrics
         val b=m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        val bottom=AssistantPolicy.bottomInset(b.bottom,keyboardHeight,
+            px(prefs.int("dock",0).coerceIn(0,480)),prefs.flag("avoidIme",true))
         return (m.bounds.width()-b.left-b.right-params.width).coerceAtLeast(0) to
-            (m.bounds.height()-b.top-b.bottom-params.height).coerceAtLeast(1)
+            (m.bounds.height()-b.top-bottom-params.height).coerceAtLeast(1)
     }
     private fun update(){
         if(!::ball.isInitialized)return
@@ -95,7 +109,7 @@ class BubbleService:Service() {
         if(gesture=="tap" && displayResult){assistant.open("result");return}
         when(prefs[gesture,default]){
             "提问"->assistant.open()
-            "剪贴板"->assistant.askClipboard()
+            "剪贴板"->assistant.askClipboard(gesture=="double")
             "截图"->assistant.capture()
             "最近回答"->assistant.open("result")
             "复制"->assistant.copy()

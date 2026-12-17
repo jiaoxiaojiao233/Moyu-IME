@@ -1,4 +1,4 @@
-package dev.moyu.keyboard
+package dev.moyu.app
 
 import android.content.Context
 import android.content.res.ColorStateList
@@ -19,15 +19,14 @@ import kotlin.math.roundToInt
 class AssistantPanel(
     context: Context,
     private val ai: Assistant,
-    private val editor: TextView,
+    private val editor: EditText,
     onSend: (follow: Boolean) -> Unit,
     onRetry: () -> Unit,
     onClear: () -> Unit,
     onClose: () -> Unit,
-    onInsert: (() -> Unit)? = null,
-    onPaste: (() -> Unit)? = null
+    onReturn: () -> Unit,
+    onReplace: (() -> Unit)?
 ) : LinearLayout(context) {
-    companion object { const val EDITOR_OPTION = "dev.moyu.inline_question" }
     private fun dp(n: Int) = (resources.displayMetrics.density * n).roundToInt()
     private val header = row()
     private val composer = row()
@@ -35,8 +34,11 @@ class AssistantPanel(
         ai.cycleModel()
         updateModel()
     }
-    private val copy = action(header, "复制", ai::copy)
-    private val insert = onInsert?.let { action(header, "插入", it) }
+    private val results = row()
+    private val copy = action(results, "复制") { ai.copy() }
+    private val back = action(results,"复制并返回",onReturn)
+    private val replace = onReplace?.let { action(results,"替换原文",it) }
+    private val pasteButton: TextView
     private val retry = action(header, "重试", onRetry)
     private val stop = action(header, "停止", ai::cancel)
     private val clear = action(header, "清空", onClear)
@@ -46,7 +48,7 @@ class AssistantPanel(
         setPadding(dp(6), dp(3), dp(6), dp(7))
         textSize = 15f
         setLineSpacing(dp(2).toFloat(), 1f)
-        if (editor is EditText) setTextIsSelectable(true)
+        setTextIsSelectable(true)
     }
     private val response = row()
     private val shortWindow = resources.configuration.screenHeightDp < 480
@@ -76,7 +78,8 @@ class AssistantPanel(
         isSaveEnabled = false
         setPadding(dp(8), 0, dp(8), dp(8))
         model.apply {
-            layoutParams = LayoutParams(0, dp(40), 1f)
+            layoutParams = LayoutParams(-2, dp(40))
+            maxWidth=dp(112)
             ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -87,7 +90,11 @@ class AssistantPanel(
             it.orientation = VERTICAL
             addView(it, LayoutParams(0, -2, 1.1f))
         } else this
-        inputColumn.addView(header, -1, -2)
+        fun actions(row:LinearLayout) = HorizontalScrollView(context).apply {
+            isFillViewport=true
+            addView(row)
+        }
+        inputColumn.addView(actions(header), -1, -2)
         scroll.addView(answer, -1, -2)
         response.addView(scroll, 0, LayoutParams(0, -2, 1f))
         if (sideBySide) {
@@ -110,15 +117,14 @@ class AssistantPanel(
             doAfterTextChanged { updateClear() }
         }
         composer.addView(editor, LayoutParams(0, -2, 1f))
-        if(editor is EditText) action(composer,"粘贴") {
-            if(onPaste!=null)onPaste() else editor.onTextContextMenuItem(android.R.id.paste)
-        }
+        pasteButton=action(composer,"粘贴") { editor.onTextContextMenuItem(android.R.id.paste) }
         follow = action(composer, "追问") { onSend(true) }
         ask = action(composer, "提问") { onSend(false) }.apply {
             layoutParams = LayoutParams(dp(60), dp(36)).apply { setMargins(dp(3), dp(4), dp(4), dp(4)) }
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         }
         inputColumn.addView(composer, -1, -2)
+        inputColumn.addView(actions(results), -1, -2)
         refreshPreferences()
         render(ai.state.value)
     }
@@ -149,7 +155,7 @@ class AssistantPanel(
 
     private fun updateModel() {
         val label = ai.selected()?.name
-        model.text = label ?: "墨语 AI"
+        model.text = label ?: "墨蛟 AI"
         model.contentDescription = "切换模型，" + (label ?: "未设置")
     }
 
@@ -158,6 +164,7 @@ class AssistantPanel(
     }
 
     fun refreshPreferences() {
+        back.isVisible=ai.config.flag("returnAction",true)
         updateModel()
         val dark = when (ai.config["theme"]) {
             "深色" -> true
@@ -177,7 +184,7 @@ class AssistantPanel(
         editor.setHintTextColor(muted)
         model.compoundDrawableTintList = ColorStateList.valueOf(accent)
         val ripple = ColorStateList.valueOf(if (dark) 0x30ffffff else 0x21086359)
-        listOfNotNull(model, copy, insert, retry, stop, clear, close, follow, resize).forEach {
+        listOfNotNull(model, copy, back, replace, pasteButton, retry, stop, clear, close, follow, resize).forEach {
             it.setTextColor(if (it == clear || it == close || it == retry) muted else accent)
             it.background = RippleDrawable(ripple, null, rounded(-1, 10))
         }
@@ -186,13 +193,14 @@ class AssistantPanel(
         ask.setTextColor(if (dark) 0xff123c36.toInt() else -1)
     }
 
-    fun render(state: AnswerState, canInsert: Boolean = false) {
+    fun render(state: AnswerState) {
         val changed = latest.request != state.request
         val followStream = latest.busy && !scroll.canScrollVertically(1)
         latest = state
         model.isEnabled = !state.busy
         copy.isVisible = state.complete
-        insert?.isVisible = state.complete && canInsert
+        results.isVisible = state.complete
+        back.isVisible=ai.config.flag("returnAction",true)
         retry.isVisible = !state.busy && ai.canRetry()
         stop.isVisible = state.busy
         follow.isVisible = state.complete
@@ -201,7 +209,7 @@ class AssistantPanel(
         updateClear()
         response.isVisible = state.text.isNotBlank()
         if (changed || !response.isVisible) {
-            expand(false)
+            expand(response.isVisible && ai.config.flag("expandAnswers"))
             if (!response.isVisible) resize.isVisible = false
             scroll.scrollTo(0, 0)
         }

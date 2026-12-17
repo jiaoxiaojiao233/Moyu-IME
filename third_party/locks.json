@@ -1,20 +1,5 @@
 {
-  ".work/glog.zip": "efe05a48f888e0d54320920aa03f5b211c41cadeac626c5d3d4b0187e7b95d49",
-  ".work/googletest.zip": "b976cf4fd57b318afdb1bdb27fc708904b3e4bed482859eb94ba2b4bdd077fe2",
-  ".work/leveldb.zip": "4a8e9d7fbe2a33c48b9e71ae7142ec4cacfddcb90f69421e26af13033599c19e",
-  ".work/marisa-trie.zip": "dc1092edf2197f079576dad972fa6dadf0141ceb032ba3ffd52904c2ea9fb131",
-  ".work/rime.zip": "921010c5398817aadf9cc9181911a706c946bbd3afd2f73b7cfc2811bdb422b1",
-  ".work/v.zip": "d1ad6363b79295d3ee7a1d8887d9b2e0acb1428ff758b1f941dd811182425753",
-  ".work/yaml-cpp.zip": "a0fe4a51bdc90bf6070e59434a4bcd59a7e55def747c8749ac0103d152bb8072",
-  "boost-1.89.0.tar.xz": "67acec02d0d118b5de9eb441f5fb707b3a1cdd884be00ca24b9a73c995511f74",
   "capture/libs/tesseract4android-4.9.0.aar": "bce5d6413a1a5ae3d7240033fbbc851ba3217d0a08d9769400e17a077f42cb2a",
   "capture/src/main/assets/tessdata/chi_sim.traineddata": "a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730",
-  "capture/src/main/assets/tessdata/eng.traineddata": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
-  "keyboard/src/main/assets/english/en.dict.yaml": "d645bba1a6c1e520e4378922cd00a60065cddf6a33cc11baaf1720220e514faa",
-  "keyboard/src/main/assets/rime/default.yaml": "645acded029d6f5c3979c380df8865132b427d0ffedc51f804da355a27552e14",
-  "keyboard/src/main/assets/rime/weike_pinyin.prism.bin": "4f7b171d9f2cbf1f2ed9035cc5dda40c414124a062be4dd8e952faa7f245801d",
-  "keyboard/src/main/assets/rime/weike_pinyin.reverse.bin": "ed2066c8ece5babace6c407012adeb5c89e3f543d36ad188ef8aa61da52e0f40",
-  "keyboard/src/main/assets/rime/weike_pinyin.schema.yaml": "516a25775921ea557c789904f19eb5f024336bba4079d9a7f76bce2b271d0e04",
-  "keyboard/src/main/assets/rime/weike_pinyin.table.bin.zip": "f4182f4c7732ef581e09bf5815dcf681b73a78b57bee16b595967194a2faf145",
-  "keyboard/src/main/jniLibs/arm64-v8a/librime_jni.so": "7d4b4913166bcf30c09705dfaf0969205ab86f5f9015e3710750be92f9ed7ebb"
+  "capture/src/main/assets/tessdata/eng.traineddata": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
 }

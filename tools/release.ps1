@@ -10,15 +10,15 @@ if (!(Test-Path -LiteralPath $jdkRelease) -or !(Get-Content -LiteralPath $jdkRel
 if (!(Test-Path "$HOME/.android/moyu/moyu.p12")) { throw 'Configure signing outside the checkout first.' }
 $releaseTasks=@()
 # Explicit paths keep the independent, locally included probe out of release tasks.
-foreach($module in @('app','core','keyboard','ai','capture','overlay')) {
+foreach($module in @('app','core','ai','capture','overlay')) {
     $releaseTasks+=":${module}:clean"
 }
-foreach($module in @('app','core','keyboard','ai','capture','overlay')) {
+foreach($module in @('app','core','ai','capture','overlay')) {
     $releaseTasks+=":${module}:testDebugUnitTest"
     $releaseTasks+=":${module}:lintDebug"
 }
 $releaseTasks+=@(':app:assembleDebugAndroidTest',':app:assembleDebug',':app:assembleRelease',':app:inventory')
-& .\gradlew.bat @releaseTasks '-PreleaseDir=release/beta01'
+& .\gradlew.bat @releaseTasks '-PreleaseDir=release/assistant-beta01'
 if ($LASTEXITCODE) {throw 'Build failed'}
-python tools/package_release.py --output release/beta01
+python tools/package_release.py --output release/assistant-beta01
 if ($LASTEXITCODE) {throw 'Verification or packaging failed'}

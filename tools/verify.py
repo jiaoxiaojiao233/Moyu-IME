@@ -6,7 +6,7 @@ def verify(apk):
     with zipfile.ZipFile(apk) as z,open(apk,'rb') as f:
         assert z.testzip() is None
         libs=[n for n in z.namelist() if n.endswith('.so')]
-        assert {Path(n).name for n in libs}>={'librime_jni.so','libtesseract.so','libleptonica.so'}
+        assert {Path(n).name for n in libs}>={'libtesseract.so','libleptonica.so'}
         for n in libs:
             assert n.startswith("lib/arm64-v8a/")
             b=z.read(n)
@@ -21,7 +21,11 @@ def verify(apk):
             start=item.header_offset+30+sum(struct.unpack('<HH',f.read(4)))
             assert item.compress_type!=zipfile.ZIP_STORED or start%16384==0
             print(n,align,hashlib.sha256(b).hexdigest())
-        assert b'enable_user_dict: false' in z.read("assets/rime/weike_pinyin.schema.yaml")
+        assert not any(n.startswith(("assets/rime/", "assets/english/")) or n.endswith("librime_jni.so") for n in z.namelist())
+        manifest = z.read("AndroidManifest.xml")
+        for token in ("android.view.InputMethod", "BIND_INPUT_METHOD", "dev.moyu.keyboard"):
+            assert all(token.encode(enc) not in manifest for enc in ("utf8","utf-16le")), token
+        assert apk.stat().st_size <= 15 * 1024 * 1024
         for lang in ("eng","chi_sim"):
             assert len(z.read(f"assets/tessdata/{lang}.traineddata"))>1000000
         assert z.read('assets/notices.txt')

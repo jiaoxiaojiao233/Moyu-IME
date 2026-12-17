@@ -6,5 +6,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = 'Moyu'
-include ':app', ':core', ':keyboard', ':ai', ':overlay', ':capture'
+rootProject.name = 'MojiaoAssistant'
+include ':app', ':core', ':ai', ':overlay', ':capture'

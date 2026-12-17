@@ -22,13 +22,16 @@ interface Assistant {
     fun retry(): Long
     fun cancel()
     fun clear()
-    fun copy()
-    fun askClipboard()
+    fun copy(): Boolean
+    fun askClipboard(quick: Boolean = false)
     fun open(mode: String = "ask")
     fun capture()
     fun cycleModel(): String
     fun selected(): Profile?
     fun canRetry(): Boolean
 }
-interface AppServices { val assistant: Assistant }
+interface AppServices {
+    val assistant: Assistant
+    val panelVisible: StateFlow<Boolean>
+}
 val Context.assistant: Assistant get() = (applicationContext as AppServices).assistant

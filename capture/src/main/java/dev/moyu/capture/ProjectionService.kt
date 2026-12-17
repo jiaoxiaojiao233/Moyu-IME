@@ -44,7 +44,7 @@ class ProjectionService:Service(),CaptureBackend {
                 NotificationChannel(channel,"屏幕截图",NotificationManager.IMPORTANCE_LOW))
             val stop=PendingIntent.getService(this,6,Intent(this,javaClass).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
             startForeground(23,Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_menu_camera)
-                .setContentTitle("墨语 · 屏幕投影").setContentText("点击结束授权").setContentIntent(stop).setOngoing(true).build(),
+                .setContentTitle("墨蛟 · 屏幕投影").setContentText("点击结束授权").setContentIntent(stop).setOngoing(true).build(),
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
             val p=getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK,data)?:error("投影不可用")
             projection=p

@@ -10,7 +10,6 @@ import android.os.*
 import android.provider.Settings
 import android.text.InputType
 import android.view.*
-import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import dev.moyu.ai.Answers
 import dev.moyu.ai.ChatFailure
@@ -145,85 +144,51 @@ class MainActivity:Activity(){
         page=name;content.removeAllViews();scroll.scrollTo(0,0)
         if(name!="首页"){
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0,back)
-            content.label("‹   墨语输入法",16,accent,true).apply { minimumHeight=dp(44);setOnClickListener {back.onBackInvoked()} }
+            content.label("‹   墨蛟输入法助手",16,accent,true).apply { minimumHeight=dp(44);setOnClickListener {back.onBackInvoked()} }
         }
-        content.label(if(name=="首页")"墨语输入法" else name,29,ink,true)
+        content.label(if(name=="首页")"墨蛟输入法助手" else name,29,ink,true)
         when(name){
             "首页"->home()
             "模型"->models()
             "编辑模型"->edit(p)
-            "键盘"->keyboardSettings()
+            "输入与窗口"->card("输入与窗口"){
+                setting("键盘弹出时避让","avoidIme",true)
+                slider("无法判断键盘高度时底部预留","dock",0,480,0," dp")
+                setting("允许双击快捷提交","quickClip",false,"双击设为剪贴板时，可直接将普通文本发给当前模型。敏感检测可能漏判。")
+                setting("显示复制并返回","returnAction",true)
+                setting("默认展开长回答","expandAnswers",false)
+            }
+            "外观设置"->card("问答面板"){
+                select("外观",listOf("跟随系统","浅色","深色"),cfg["theme","跟随系统"],"theme")
+            }
+            "关于墨蛟"->card("墨蛟输入法助手"){
+                label("0.2.0-beta01 · GPL-3.0-or-later")
+                label("单击提问，双击处理剪贴板，长按截图。选中文字后可在支持的应用中选择墨蛟 AI。")
+            }
             "悬浮球"->bubble()
             "截图识别"->capture()
             "答案处理"->policies()
             "隐私与诊断"->privacy()
         }
     }
-    private fun keyboardSettings(){
-        val prefs=cfg.keyboard()
-        card("布局与外观") {
-            select("外观",listOf("跟随系统","浅色","深色"),prefs.theme,"theme")
-            slider("竖屏键区高度","height",160,320,prefs.heightDp," dp")
-            slider("横屏键区高度","keyboard.landscapeHeight",120,240,prefs.landscapeHeightDp," dp")
-            slider("按键字号","keyboard.fontSize",16,28,prefs.fontSizeSp," sp")
-            select("按键间距（dp）",listOf("0.0","1.0","2.0","2.5","3.0","4.0","5.0","6.0","7.0","8.0"),prefs.gapDp.toString(),"keyboard.gap")
-            slider("底部额外安全区","keyboard.bottomInset",0,48,prefs.bottomInsetDp," dp")
-            setting("独立数字行","keyboard.numberRow",false)
-            setting("显示长按副字符","keyboard.secondaryHints",true)
-            label("高度随可用屏幕空间收缩，安全区是在系统导航栏之外额外增加的留白。",13,sub)
-        }
-        card("触摸与反馈") {
-            setting("按键震动","vibrate",true)
-            slider("震动强度","keyboard.vibrationStrength",0,100,prefs.vibrationStrength,"%")
-            setting("字符预览气泡","keyboard.preview",false)
-            slider("长按触发时间","keyboard.longPressMs",250,800,prefs.longPressMs," ms")
-            setting("空格左右滑动移动光标","keyboard.spaceCursor",true)
-            label("空格点击确认首候选或输入空格；滑动只移动光标。退格长按连续删除，移出或抬手停止。",13,sub)
-        }
-        card("语言与隐私") {
-            val language=select("默认输入语言",listOf("中文","英文"),if(prefs.defaultLanguage=="EN")"英文" else "中文")
-            language.onItemSelectedListener=object:AdapterView.OnItemSelectedListener {
-                override fun onNothingSelected(parent:AdapterView<*>?)=Unit
-                override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){
-                    val value=if(position==1)"EN" else "CN"
-                    if(value!=cfg.keyboard().defaultLanguage)cfg.set("keyboard.defaultLanguage",value)
-                }
-            }
-            setting("记忆上次输入语言","keyboard.rememberLanguage",true)
-            label("普通输入完全离线，不保存输入历史。词频学习全局关闭；密码隐藏候选，敏感字段关闭预览与 AI 内容获取。",14,sub)
-        }
-        card("试用与恢复") {
-            label("设置保存后会应用到键盘。只恢复键盘偏好，保留模型、截图及悬浮球设置。",13,sub)
-            field("试输入 · 仅在当前页保留",lines=4).imeOptions=0
-            button("恢复键盘默认设置") {
-                AlertDialog.Builder(this@MainActivity).setMessage("恢复键盘布局、触摸和语言默认设置？")
-                    .setNegativeButton("取消",null).setPositiveButton("恢复"){_,_->
-                        scope.launch {cfg.update(KeyboardPreferences().toMap());show("键盘")}
-                    }.show()
-            }
-        }
-    }
     private fun home(){
-        val ime=getSystemService(InputMethodManager::class.java)
-        val enabled=ime.enabledInputMethodList.any {it.packageName==packageName}
-        val chosen=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true
-        content.label("离线拼音   ·   按需问答",15,sub)
-        card(if(chosen)"✓  已设为默认输入法" else if(enabled)"还差一步" else "开始使用"){
-            if(!chosen) {
-                label("系统会提示输入法可以接触输入内容。墨语只在你主动提问时发送问题。",14,sub)
-                button(if(enabled)"选择墨语输入法" else "在系统中启用",true) {
-                    if(enabled) ime.showInputMethodPicker() else startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-                }
-            }else button("试用键盘",true){show("键盘")}
+        content.label("沿用当前输入法   ·   随时提问",15,sub)
+        if(cfg.flag("upgraded") && !cfg.flag("upgradeSeen")) card("墨语已升级为墨蛟") {
+            label("新版已移除自带键盘。请使用系统或其他输入法，原模型与偏好继续沿用。")
+            button("知道了"){scope.launch { cfg.update(mapOf("upgradeSeen" to "true"));show("首页") }}
         }
         card("AI 问答"){
             label("文本  "+(cfg.active()?.name?:"未配置")+"    /    视觉  "+(cfg.active(true)?.name?:"未配置"),14,sub)
             setting("允许发送主动提交的问题","consent",false,"模型服务商可能保留内容。视觉模式发送图片，离线 OCR 模式只发送文字。")
             button("管理模型",true){show("模型")}
-            button("独立问答"){ai.open()}
+            button("开始提问"){ai.open()}
+        }
+        card("悬浮球 · "+if(BubbleService.running)"运行中" else "未运行"){
+            label(if(Settings.canDrawOverlays(this@MainActivity)) "悬浮权限已授权" else "未授权，仍可从首页提问")
+            button("管理悬浮球"){show("悬浮球")}
         }
         card("偏好设置"){
-            listOf("键盘","悬浮球","截图识别","答案处理","隐私与诊断").forEach { name->
+            listOf("输入与窗口","悬浮球","截图识别","答案处理","外观设置","隐私与诊断","关于墨蛟").forEach { name->
                 label(name+"     ›",16,ink).apply {
                     gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(48)
                     setOnClickListener {show(name)}
@@ -301,7 +266,7 @@ class MainActivity:Activity(){
         }
         card("诊断"){
             label("Android API "+Build.VERSION.SDK_INT+"   ·   "+Build.SUPPORTED_ABIS.first()+"\n悬浮球  "+if(BubbleService.running)"运行中" else "未运行")
-            label("GPL-3.0-or-later  ·  Vertick / Trime / librime / Rime-Ice / Tesseract / Shizuku API / OkHttp",13,sub)
+            label("GPL-3.0-or-later  ·  Vertick / Tesseract / Shizuku API / OkHttp",13,sub)
             button("开源许可"){scope.launch {
                 val s=withContext(Dispatchers.IO){assets.open("notices.txt").bufferedReader().use {it.readText()}}
                 AlertDialog.Builder(this@MainActivity).setTitle("开源许可").setMessage(s).setPositiveButton("关闭",null).show()

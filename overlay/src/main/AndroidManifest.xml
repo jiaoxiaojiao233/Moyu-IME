@@ -4,7 +4,7 @@
  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
  <application>
   <service android:name=".BubbleService" android:foregroundServiceType="specialUse" android:exported="false">
-   <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled floating keyboard assistant with touch shortcuts and answer status"/>
+   <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled floating AI assistant with touch shortcuts and answer status"/>
   </service>
  </application>
 </manifest>

@@ -1,4 +1,4 @@
-"""Package a signed beta01 from committed input-method sources.
+"""Package a signed beta01 from committed assistant sources.
 
 The unrelated, pre-existing probe workspace is deliberately never archived.
 """
@@ -52,13 +52,13 @@ def require_committed_business():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', default='release/beta01')
+    parser.add_argument('--output', default='release/assistant-beta01')
     args = parser.parse_args()
     release = (ROOT / args.output).resolve()
     release_root = (ROOT / 'release').resolve()
     if not release.is_relative_to(release_root) or release == release_root:
         sys.exit('Output must be a version directory under release/')
-    if release.parts[len(release_root.parts)] in ('alpha01', 'alpha02', 'alpha03'):
+    if release.parts[len(release_root.parts)] in ('alpha01', 'alpha02', 'alpha03', 'beta01'):
         sys.exit('Historical release directories must remain unchanged')
     require_committed_business()
     head = run('git', 'rev-parse', 'HEAD').strip()
@@ -70,7 +70,7 @@ def main():
         sys.exit('SBOM/source version mismatch; regenerate :app:inventory')
     out = Path((release / 'artifacts.txt').read_text(encoding='utf8').strip())
     original = out / 'outputs/apk/release/app-release.apk'
-    tag = 'Moyu-v' + version
+    tag = 'MojiaoAssistant-v' + version
     apk = release / (tag + '-arm64-release.apk')
     source = release / (tag + '-source.zip')
     sdk = Path(os.environ['ANDROID_HOME']) / 'build-tools/36.0.0'
@@ -90,7 +90,7 @@ def main():
     run('git', 'merge-base', '--is-ancestor', revisions[0], head)
     # Later documentation commits are allowed; executable source must match the APK commit.
     diff_paths = run('git', 'diff', '--name-only', '-z', revisions[0], head).split('\0')
-    if any(p.startswith(('app/', 'keyboard/', 'core/', 'ai/', 'capture/', 'overlay/')) or p in
+    if any(p.startswith(('app/', 'core/', 'ai/', 'capture/', 'overlay/')) or p in
            ('build.gradle', 'gradle.properties', 'settings.gradle') for p in diff_paths if p):
         sys.exit('Business sources changed since APK build; rebuild release')
     hashes = json.loads(run('git', 'show', 'HEAD:third_party/locks.json'))

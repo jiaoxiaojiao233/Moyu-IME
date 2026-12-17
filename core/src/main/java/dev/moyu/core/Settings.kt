@@ -36,7 +36,18 @@ class Settings(context: Context) {
     private val state = MutableStateFlow<Map<String,String>>(emptyMap())
     val data = state.asStateFlow()
     suspend fun awaitReady() { loaded.await() }
-    init { scope.launch { store.data.map { p -> p.asMap().mapKeys { it.key.name }.mapValues { it.value.toString() } }
+    init { scope.launch {
+        runCatching {
+            store.edit { prefs ->
+                val keys=prefs.asMap().keys
+                if(keys.isNotEmpty() && stringPreferencesKey("assistantMigration") !in keys)
+                    prefs[stringPreferencesKey("upgraded")]="true"
+                keys.map { it.name }.filter { it.startsWith("keyboard.") || it=="height" || it=="vibrate" }
+                    .forEach { prefs.remove(stringPreferencesKey(it)) }
+                prefs[stringPreferencesKey("assistantMigration")]="1"
+            }
+        }
+        store.data.map { p -> p.asMap().mapKeys { it.key.name }.mapValues { it.value.toString() } }
         .catch { emit(emptyMap()) }.collect { state.value=it; loaded.complete(Unit) } } }
     operator fun get(key: String, default: String = "") = data.value[key] ?: default
     fun int(key: String, default: Int) = get(key).toIntOrNull() ?: default
