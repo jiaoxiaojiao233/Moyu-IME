@@ -1,6 +1,5 @@
 package dev.moyu.capture
 
-import android.app.Activity
 import android.content.*
 import android.graphics.*
 import android.os.*
@@ -14,9 +13,13 @@ internal interface CaptureBackend {
     fun close()
 }
 
-internal class ShizukuBackend(private val activity:Activity,private val status:(String)->Unit):CaptureBackend {
-    private val args=Shizuku.UserServiceArgs(ComponentName(activity,SnapshotService::class.java))
-        .daemon(false).processNameSuffix("frame").tag(activity.packageName+".frame").version(1)
+internal class ShizukuBackend(
+    private val context:Context,
+    private val allowPermissionPrompt:Boolean=true,
+    private val status:(String)->Unit
+):CaptureBackend {
+    private val args=Shizuku.UserServiceArgs(ComponentName(context,SnapshotService::class.java))
+        .daemon(false).processNameSuffix("frame").tag(context.packageName+".frame").version(1)
     private var connection:ServiceConnection?=null
     private var service:ISnapshot?=null
     private val available=CompletableDeferred<Unit>()
@@ -24,13 +27,14 @@ internal class ShizukuBackend(private val activity:Activity,private val status:(
     private val death=Shizuku.OnBinderDeadListener { close() }
     private var bound:CompletableDeferred<ISnapshot>?=null
     private suspend fun authorize(){
-        if(runCatching {activity.packageManager.getPackageInfo("moe.shizuku.privileged.api",0)}.isFailure)
+        if(runCatching {context.packageManager.getPackageInfo("moe.shizuku.privileged.api",0)}.isFailure)
             error("未安装 Shizuku，请先通过官方渠道安装")
         Shizuku.addBinderReceivedListenerSticky(received)
         Shizuku.addBinderDeadListener(death)
         if(withTimeoutOrNull(2500){available.await()}==null || !Shizuku.pingBinder())
             error("Shizuku 未运行，请检查无线调试与配对")
         if(Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED) {
+            check(allowPermissionPrompt) {"请在墨蛟的本地截图测试页完成 Shizuku 授权，未发送"}
             val granted=suspendCancellableCoroutine<Boolean> { c->
                 lateinit var listener:Shizuku.OnRequestPermissionResultListener
                 listener=Shizuku.OnRequestPermissionResultListener { code,result ->

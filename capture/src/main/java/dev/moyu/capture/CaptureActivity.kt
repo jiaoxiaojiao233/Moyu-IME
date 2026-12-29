@@ -9,7 +9,6 @@ import android.os.*
 import android.view.*
 import android.widget.*
 import kotlinx.coroutines.*
-import java.io.*
 
 /** Transient, non-exported host in :capture. No frames in Intents, saved state or files. */
 class CaptureActivity:Activity() {
@@ -102,9 +101,21 @@ class CaptureActivity:Activity() {
         runTask { take() }
     }
     private suspend fun take(){
+        // Allow the overlay removal and dialog dismissal to reach the compositor.
+        repeat(2){ suspendCancellableCoroutine<Unit> { c ->
+            window.decorView.postOnAnimation { if(c.isActive)c.resumeWith(Result.success(Unit)) }
+        } }
         val bitmap=backend!!.capture()
         if(!multi || backend is ShizukuBackend) {backend?.close();backend=null}
-        check(FrameTools.valid(bitmap)){"画面为空、受保护或当前不可用"}
+        val verdict=withContext(Dispatchers.Default){FrameTools.inspect(bitmap,true)}
+        ensureActiveTask()
+        result?.send(12,Bundle().apply {
+            putString("summary",bitmap.width.toString()+"×"+bitmap.height+" · "+verdict.message)
+        })
+        if(verdict!=FrameResult.CONTENT){
+            bitmap.recycle()
+            error(verdict.message)
+        }
         if(direct && !multi && !test) {
             add(bitmap,Rect(0,0,bitmap.width,bitmap.height))
             deliver()
@@ -182,16 +193,7 @@ class CaptureActivity:Activity() {
             listOf(text.toByteArray())
         }else pages
         ensureActiveTask()
-        val (read,write)=ParcelFileDescriptor.createReliablePipe()
-        try {
-            result?.send(if(local)1 else 2,Bundle().apply {putParcelable("pipe",read)})
-        }finally {read.close()}
-        withContext(Dispatchers.IO){
-            DataOutputStream(ParcelFileDescriptor.AutoCloseOutputStream(write).buffered()).use { out->
-                out.writeInt(chunks.size)
-                for(b in chunks){out.writeInt(b.size);out.write(b)}
-            }
-        }
+        sendFrames(result,local,chunks)
         sent=true;finish()
     }
     private fun ensureActiveTask(){check(!isFinishing && !sent && scope.isActive)}
@@ -207,6 +209,9 @@ class CaptureActivity:Activity() {
         if(!keep){backend?.close();Holding.clear()}
         preview=null;scope.cancel()
         super.onDestroy()
+    }
+    internal companion object {
+        fun discardPendingCaptures()=Holding.clear()
     }
     private object Holding {
         val pages=mutableListOf<ByteArray>()

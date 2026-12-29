@@ -1,3 +1,13 @@
+# 墨蛟输入法助手 v0.2.0-beta12
+
+[GitHub 预发布及 SHA-256](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/tag/v0.2.0-beta12) · [配置与功能指南](../../README.md) · [验证范围](../04-testing/ASSISTANT_BETA12.md)
+
+- `MojiaoAssistant-v0.2.0-beta12-arm64-release.apk` 适用于 Android 15–17 ARM64，包名 `dev.moyu.ime`，versionCode 16。
+- `MojiaoAssistant-v0.2.0-beta12-source.zip` 附标签源码、七份原生依赖 ZIP、Boost 源码、许可证与 SBOM.json。GitHub 自动生成的源码快照不含额外依赖归档。独立应用和本机签名文件均不随包提供。
+- 在 PowerShell 里运行 `Get-FileHash -Algorithm SHA256 .\文件名`，将文件名替换为下载的实际名称，比对本版发布页的校验值。
+
+---
+
 # 墨蛟输入法助手 v0.2.0-beta01
 
 [预发布页面](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/tag/v0.2.0-beta01) · [APK](https://github.com/jiaoxiaojiao233/Moyu-IME/releases/download/v0.2.0-beta01/MojiaoAssistant-v0.2.0-beta01-arm64-release.apk)

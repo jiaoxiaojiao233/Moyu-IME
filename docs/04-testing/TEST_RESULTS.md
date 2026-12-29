@@ -1,4 +1,4 @@
-[当前版本测试报告](ASSISTANT_BETA01.md)
+[当前状态与对应报告](../00-project/CURRENT_STATUS.md) · [助手历史版 beta01 测试报告](ASSISTANT_BETA01.md)
 
 ---
 

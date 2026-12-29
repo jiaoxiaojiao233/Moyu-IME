@@ -13,6 +13,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import dev.moyu.core.AnswerState
 import dev.moyu.core.Assistant
+import dev.moyu.overlay.OverlayColor
 import kotlin.math.roundToInt
 
 /** Both entry points use the same compact chrome and real editable question field. */
@@ -25,7 +26,9 @@ class AssistantPanel(
     onClear: () -> Unit,
     onClose: () -> Unit,
     onReturn: () -> Unit,
-    onReplace: (() -> Unit)?
+    onReplace: (() -> Unit)?,
+    private val clipboardFree:Boolean=false,
+    onCaptureReturn:(()->Unit)?=null
 ) : LinearLayout(context) {
     private fun dp(n: Int) = (resources.displayMetrics.density * n).roundToInt()
     private val header = row()
@@ -34,6 +37,8 @@ class AssistantPanel(
         ai.cycleModel()
         updateModel()
     }
+    private val captureRow = row()
+    private val captureButton=onCaptureReturn?.let { action(captureRow,"回传上次截图解析",it) }
     private val results = row()
     private val copy = action(results, "复制") { ai.copy() }
     private val back = action(results,"复制并返回",onReturn)
@@ -48,7 +53,7 @@ class AssistantPanel(
         setPadding(dp(6), dp(3), dp(6), dp(7))
         textSize = 15f
         setLineSpacing(dp(2).toFloat(), 1f)
-        setTextIsSelectable(true)
+        setTextIsSelectable(!clipboardFree)
     }
     private val response = row()
     private val shortWindow = resources.configuration.screenHeightDp < 480
@@ -69,7 +74,7 @@ class AssistantPanel(
     }
     private val follow: TextView
     private val ask: TextView
-    private var theme: Boolean? = null
+    private var theme: Pair<Boolean,OverlayColor>? = null
     private var latest = AnswerState()
 
     init {
@@ -118,6 +123,7 @@ class AssistantPanel(
         }
         composer.addView(editor, LayoutParams(0, -2, 1f))
         pasteButton=action(composer,"粘贴") { editor.onTextContextMenuItem(android.R.id.paste) }
+        pasteButton.isVisible=!clipboardFree
         follow = action(composer, "追问") { onSend(true) }
         ask = action(composer, "提问") { onSend(false) }.apply {
             layoutParams = LayoutParams(dp(60), dp(36)).apply { setMargins(dp(3), dp(4), dp(4), dp(4)) }
@@ -125,6 +131,18 @@ class AssistantPanel(
         }
         inputColumn.addView(composer, -1, -2)
         inputColumn.addView(actions(results), -1, -2)
+        if(captureButton!=null){
+            captureButton.isEnabled=false
+            inputColumn.addView(actions(captureRow),0,LayoutParams(-1,-2))
+        }
+        if(clipboardFree){
+            inputColumn.addView(TextView(context).apply{
+                text=if(onReplace!=null)"选文回传 · 替换所选文字，不使用剪贴板" else "宿主只读或不支持回传 · 可查看，无法替换"
+                textSize=13f
+                setPadding(dp(8),dp(4),dp(8),dp(4))
+                setTextColor(0xff708078.toInt())
+            },0,LayoutParams(-1,-2))
+        }
         refreshPreferences()
         render(ai.state.value)
     }
@@ -164,19 +182,21 @@ class AssistantPanel(
     }
 
     fun refreshPreferences() {
-        back.isVisible=ai.config.flag("returnAction",true)
+        back.isVisible=!clipboardFree && ai.config.flag("returnAction",true)
         updateModel()
         val dark = when (ai.config["theme"]) {
             "深色" -> true
             "浅色" -> false
             else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
-        if (theme == dark) return
-        theme = dark
+        val color = OverlayColor.from(ai.config[OverlayColor.KEY])
+        val style = dark to color
+        if (theme == style) return
+        theme = style
         val ink = if (dark) 0xffeef6f5.toInt() else 0xff182e30.toInt()
         val muted = if (dark) 0xffb0c6c6.toInt() else 0xff536d70.toInt()
-        val accent = if (dark) 0xff89e1cc.toInt() else 0xff116657.toInt()
-        background = rounded(if (dark) 0xff243034.toInt() else 0xfff6faf9.toInt(), 16)
+        val accent = color.accent(dark)
+        background = rounded(color.surface(dark), 16)
         composer.background = rounded(if (dark) 0xff172225.toInt() else 0xffffffff.toInt(), 13)
             .apply { setStroke(dp(1), if (dark) 0xff405258.toInt() else 0xffd4e4e1.toInt()) }
         answer.setTextColor(ink)
@@ -184,7 +204,7 @@ class AssistantPanel(
         editor.setHintTextColor(muted)
         model.compoundDrawableTintList = ColorStateList.valueOf(accent)
         val ripple = ColorStateList.valueOf(if (dark) 0x30ffffff else 0x21086359)
-        listOfNotNull(model, copy, back, replace, pasteButton, retry, stop, clear, close, follow, resize).forEach {
+        listOfNotNull(model, copy, back, replace, captureButton, pasteButton, retry, stop, clear, close, follow, resize).forEach {
             it.setTextColor(if (it == clear || it == close || it == retry) muted else accent)
             it.background = RippleDrawable(ripple, null, rounded(-1, 10))
         }
@@ -193,14 +213,22 @@ class AssistantPanel(
         ask.setTextColor(if (dark) 0xff123c36.toInt() else -1)
     }
 
+    fun enableCaptureReturn(enabled:Boolean){
+        captureButton?.apply {
+            isEnabled=enabled
+            alpha=if(enabled) 1f else .5f
+            text=if(enabled)"回传上次截图解析" else "暂无可回传的截图解析"
+        }
+    }
+
     fun render(state: AnswerState) {
         val changed = latest.request != state.request
         val followStream = latest.busy && !scroll.canScrollVertically(1)
         latest = state
         model.isEnabled = !state.busy
-        copy.isVisible = state.complete
+        copy.isVisible = state.complete && !clipboardFree
         results.isVisible = state.complete
-        back.isVisible=ai.config.flag("returnAction",true)
+        back.isVisible=!clipboardFree && ai.config.flag("returnAction",true)
         retry.isVisible = !state.busy && ai.canRetry()
         stop.isVisible = state.busy
         follow.isVisible = state.complete

@@ -1,6 +1,7 @@
 package dev.moyu.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.view.*
 import android.view.inputmethod.EditorInfo
@@ -25,7 +26,36 @@ open class AssistantActivity : Activity() {
     private fun dp(n: Int) = (resources.displayMetrics.density * n).toInt()
     private lateinit var input: EditText
     private var opened = false
+    private var capturePreview:AlertDialog?=null
 
+    private fun returnSelection(text:String){
+        setResult(RESULT_OK,Intent().putExtra(Intent.EXTRA_PROCESS_TEXT,text))
+        finish()
+    }
+
+    private fun captureText(answer:dev.moyu.core.AnswerState?) =
+        answer?.text?.takeIf { answer.complete && it.isNotBlank() && it.length<=64000 }
+
+    private fun showCaptureReturn(){
+        val answer=services.assistant.lastCaptureAnswer.value
+        val text=captureText(answer) ?: return notice("截图解析已失效或过长")
+        val preview=text.take(1200)+(if(text.length>1200)"…" else "")
+        capturePreview?.dismiss()
+        capturePreview=AlertDialog.Builder(this)
+            .setTitle("回传上次截图解析")
+            .setMessage(preview+"\n\n确认后将替换原选区（完整解析 "+text.length+" 字符）。")
+            .setNegativeButton("取消",null)
+            .setPositiveButton("确认替换"){_,_->
+                if(answer===services.assistant.lastCaptureAnswer.value) returnSelection(text)
+                else notice("截图解析已更新或清空，请重新预览")
+            }.create().apply {
+                window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                show()
+            }
+    }
+
+    // This Activity uses platform widgets and a platform window theme.
+    @android.annotation.SuppressLint("AppCompatCustomView")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if(savedInstanceState!=null && !selection) opened=true
@@ -36,6 +66,7 @@ open class AssistantActivity : Activity() {
             intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
                 ?.takeIf { it.isNotBlank() && it.length<=32000 }
         }.getOrNull() ?: run { finish();return } else null
+        if(selection)setResult(RESULT_CANCELED)
         val editable=selection && callingActivity!=null &&
             !intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY,true)
         val outer = FrameLayout(this).apply {
@@ -45,7 +76,12 @@ open class AssistantActivity : Activity() {
             isFocusableInTouchMode = true
             requestFocus()
         }
-        input = EditText(this).apply {
+        input = object:EditText(this@AssistantActivity){
+            override fun onTextContextMenuItem(id:Int):Boolean{
+                if(selection && id in listOf(android.R.id.copy,android.R.id.cut,android.R.id.paste,android.R.id.pasteAsPlainText))return false
+                return super.onTextContextMenuItem(id)
+            }
+        }.apply {
             if (mode == "paste" || mode=="quick") hint = "请手动粘贴并确认"
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -66,10 +102,11 @@ open class AssistantActivity : Activity() {
             onReplace = if(!editable) null else ({
                 val state=ai.state.value
                 if(state.complete && state.text.isNotBlank() && state.text.length<=64000) {
-                    setResult(RESULT_OK,Intent().putExtra(Intent.EXTRA_PROCESS_TEXT,state.text))
-                    finish()
+                    returnSelection(state.text)
                 } else notice("结果过长或未完成，请手动复制")
-            })
+            }),
+            clipboardFree=selection,
+            onCaptureReturn=if(editable) ::showCaptureReturn else null
         ).apply { elevation = dp(4).toFloat() }
         // Keep controls reachable even in a very small split-screen window.
         val viewport=android.widget.ScrollView(this).apply { addView(panel,-1,-2) }
@@ -91,12 +128,17 @@ open class AssistantActivity : Activity() {
         setContentView(outer)
         scope.launch { ai.config.awaitReady(); ai.config.data.collect { panel.refreshPreferences() } }
         scope.launch { ai.state.collect { panel.render(it) } }
+        if(editable)scope.launch {
+            services.assistant.lastCaptureAnswer.collect{panel.enableCaptureReturn(captureText(it)!=null)}
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus || opened || mode == "result" || !::input.isInitialized) return
         opened = true
+        if(selection && !intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY,true) &&
+            callingActivity!=null && captureText(services.assistant.lastCaptureAnswer.value)!=null)return
 
         if (mode == "paste" || mode=="quick") ai.focusedClip()?.let {
             input.setText(it)
@@ -114,6 +156,7 @@ open class AssistantActivity : Activity() {
     override fun onStart(){super.onStart();services.panelChanged(1)}
     override fun onStop(){services.panelChanged(-1);super.onStop()}
     override fun onDestroy() {
+        capturePreview?.dismiss()
         if(selection && ::input.isInitialized)ai.dispose()
         scope.cancel()
         super.onDestroy()

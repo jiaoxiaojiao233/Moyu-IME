@@ -3,6 +3,17 @@
  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <application android:name=".MoyuApp" android:allowBackup="false" android:dataExtractionRules="@xml/extraction" android:usesCleartextTraffic="false" android:icon="@drawable/ic_leaf" android:label="墨蛟输入法助手" android:theme="@style/Theme.Moyu">
+  <service android:name=".BubbleTileService" android:label="@string/bubble_tile"
+      android:icon="@drawable/ic_bubble_tile" android:exported="true"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+   <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+   <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true"/>
+  </service>
+  <service android:name=".ime.AnswerInsertService" android:label="@string/answer_ime_name"
+      android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
+   <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
+   <meta-data android:name="android.view.im" android:resource="@xml/answer_ime"/>
+  </service>
   <activity android:name=".MainActivity" android:exported="true">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>

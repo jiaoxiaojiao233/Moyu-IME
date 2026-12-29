@@ -7,6 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tools -p 'test_handoff.py'
+      - run: python3 tools/handoff.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -17,4 +19,4 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
       - run: bash gradlew testDebugUnitTest lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
-      - run: python3 tools/verify.py app/build/outputs/apk/release/app-release-unsigned.apk
+      - run: python3 tools/verify.py --with-rime app/build/outputs/apk/release/app-release-unsigned.apk

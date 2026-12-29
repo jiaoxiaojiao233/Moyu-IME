@@ -8,15 +8,19 @@ import java.io.*
 import kotlin.math.*
 
 object FrameTools {
-    fun valid(image:Bitmap):Boolean {
-        var low=255;var high=0
-        for(y in 2..30) for(x in 2..30) {
-            val c=image.getPixel(x*image.width/32,y*image.height/32)
-            val value=(Color.red(c)+Color.green(c)+Color.blue(c))/3
-            low=min(low,value);high=max(high,value)
+    internal fun inspect(image:Bitmap, full:Boolean):FrameResult {
+        val width=image.width
+        val height=image.height
+        val row=IntArray(width)
+        val stats=FrameStats()
+        val margin=if(full) height/12 else 0
+        for(y in margin until height-margin step max(1,height/480)){
+            image.getPixels(row,0,width,0,y,width,1)
+            stats.add(row)
         }
-        return high-low>8
+        return stats.result()
     }
+    fun valid(image:Bitmap)=inspect(image,false)==FrameResult.CONTENT
     fun jpeg(source:Bitmap,limit:Int):ByteArray {
         val scale=min(1f,limit.toFloat()/max(source.width,source.height))
         val out=if(scale==1f)source else Bitmap.createScaledBitmap(source,max(1,(source.width*scale).roundToInt()),max(1,(source.height*scale).roundToInt()),true)

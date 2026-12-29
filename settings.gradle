@@ -7,4 +7,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = 'MojiaoAssistant'
-include ':app', ':core', ':ai', ':overlay', ':capture'
+include ':app', ':core', ':ai', ':overlay', ':capture', ':keyboard'

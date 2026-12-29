@@ -1,8 +1,7 @@
 """Static release checks. Pass the signed APK as argument."""
-import zipfile,sys,struct,hashlib
+import argparse,zipfile,struct,hashlib
 from pathlib import Path
-apk=Path(sys.argv[1])
-def verify(apk):
+def verify(apk,with_rime=False):
     with zipfile.ZipFile(apk) as z,open(apk,'rb') as f:
         assert z.testzip() is None
         libs=[n for n in z.namelist() if n.endswith('.so')]
@@ -21,13 +20,28 @@ def verify(apk):
             start=item.header_offset+30+sum(struct.unpack('<HH',f.read(4)))
             assert item.compress_type!=zipfile.ZIP_STORED or start%16384==0
             print(n,align,hashlib.sha256(b).hexdigest())
-        assert not any(n.startswith(("assets/rime/", "assets/english/")) or n.endswith("librime_jni.so") for n in z.namelist())
-        manifest = z.read("AndroidManifest.xml")
-        for token in ("android.view.InputMethod", "BIND_INPUT_METHOD", "dev.moyu.keyboard"):
-            assert all(token.encode(enc) not in manifest for enc in ("utf8","utf-16le")), token
-        assert apk.stat().st_size <= 15 * 1024 * 1024
+        manifest=z.read("AndroidManifest.xml")
+        def declared(token):
+            return any(token.encode(enc) in manifest for enc in ("utf8","utf-16le"))
+        if with_rime:
+            assert 'lib/arm64-v8a/librime_jni.so' in libs
+            assert b'enable_user_dict: false' in z.read("assets/rime/weike_pinyin.schema.yaml")
+            assert len(z.read("assets/rime/weike_pinyin.table.bin.zip"))>1_000_000
+            assert declared("dev.moyu.app.ime.AnswerInsertService")
+            assert declared("android.permission.BIND_INPUT_METHOD")
+            assert not declared("dev.moyu.keyboard.MoyuIme")
+        else:
+            assert not any(n.startswith(("assets/rime/", "assets/english/")) or n.endswith("librime_jni.so") for n in z.namelist())
+            for token in ("android.view.InputMethod", "BIND_INPUT_METHOD", "dev.moyu.keyboard"):
+                assert not declared(token),token
+            assert apk.stat().st_size <= 15 * 1024 * 1024
         for lang in ("eng","chi_sim"):
             assert len(z.read(f"assets/tessdata/{lang}.traineddata"))>1000000
         assert z.read('assets/notices.txt')
     print(apk.name,apk.stat().st_size,hashlib.sha256(apk.read_bytes()).hexdigest())
-if __name__=='__main__':verify(apk)
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk",type=Path)
+    parser.add_argument("--with-rime",action="store_true")
+    args=parser.parse_args()
+    verify(args.apk,args.with_rime)

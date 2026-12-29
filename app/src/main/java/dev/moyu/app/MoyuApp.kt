@@ -6,6 +6,7 @@ import android.os.*
 import android.widget.Toast
 import dev.moyu.ai.*
 import dev.moyu.capture.CaptureActivity
+import dev.moyu.capture.DirectCaptureService
 import java.io.DataInputStream
 import dev.moyu.core.*
 import kotlinx.coroutines.*
@@ -51,6 +52,10 @@ class Coordinator(private val app:Application, factory:()->ChatClient,private va
     private var expiry:Job?=null
     private var last:QuestionInput?=null
     private var lastQuestionId=0L
+    private var lastFromCapture=false
+    private val captureAnswer=MutableStateFlow<AnswerState?>(null)
+    val lastCaptureAnswer=captureAnswer.asStateFlow()
+    private var captureAnswerExpiry:Job?=null
     private var retryHistory=listOf<Turn>()
     private var profileId=""
     private var modelOverride=""
@@ -64,10 +69,13 @@ class Coordinator(private val app:Application, factory:()->ChatClient,private va
         cancel()
         history.clear();last=null;retryHistory=emptyList();profileId="";modelOverride=""
         current.value=AnswerState();expiry?.cancel()
+        captureAnswerExpiry?.cancel()
+        captureAnswer.value=null
     }
     override fun cancel(){
         seq++;active?.cancel();active=null
         control?.send(0,null);control=null
+        releaseDirectCapture()
         if(current.value.busy) current.value=AnswerState("已取消","取消",request=current.value.request)
     }
     private fun error(s:String):Long {
@@ -85,6 +93,13 @@ class Coordinator(private val app:Application, factory:()->ChatClient,private va
     override fun canRetry() = last != null && !current.value.busy && current.value.request == lastQuestionId
     override fun selected()=config.profiles().firstOrNull {it.id==modelOverride}?:config.active()
     override fun open(mode:String) {
+        if(mode=="result" && android.provider.Settings.canDrawOverlays(app)){
+            runCatching {
+                app.startForegroundService(Intent(app,dev.moyu.overlay.BubbleService::class.java).setAction("answer"))
+            }.onFailure {app.notice("无法显示只读浮层，请从首页查看回答")}
+            return
+        }
+        if(mode=="result")app.notice("未授悬浮权限，使用普通回答页面")
         runCatching {app.startActivity(Intent(app,AssistantActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("mode",mode))}
             .onFailure {app.notice("请从墨蛟首页打开问答")}
@@ -113,9 +128,9 @@ class Coordinator(private val app:Application, factory:()->ChatClient,private va
         app.notice("复制失败，请手动选取")
         return false
     }
-    override fun retry()=last?.let { start(it,true) }?:0L
+    override fun retry()=last?.let { start(it,true,fromCapture=lastFromCapture) }?:0L
     override fun submit(input:QuestionInput)=start(input,false)
-    private fun start(q:QuestionInput,retry:Boolean):Long {
+    private fun start(q:QuestionInput,retry:Boolean,fromCapture:Boolean=false):Long {
         if(current.value.busy){app.notice("请先取消当前请求");return 0}
         if(q.text.isBlank() || q.text.length>64000) return error("问题为空或过长")
         if(!config.flag("consent")) return error("请在墨蛟首页确认模型发送说明")
@@ -130,7 +145,7 @@ class Coordinator(private val app:Application, factory:()->ChatClient,private va
         if(profile==null)return error(if(visual)"请配置视觉模型" else "请配置文本模型")
         if((turns.isNotEmpty()||retry) && profileId!=profile.id) return error("模型已切换，请清空会话后重新提问")
         if(!q.follow && !retry) history.clear()
-        last=q;retryHistory=turns;profileId=profile.id
+        last=q;lastFromCapture=fromCapture;retryHistory=turns;profileId=profile.id
         expire()
         val clipStart=System.currentTimeMillis()
         val id=++seq
@@ -163,7 +178,16 @@ class Coordinator(private val app:Application, factory:()->ChatClient,private va
                         runCatching { clipboard.primaryClipDescription?.timestamp?.let {it in 1..clipStart} == true }.getOrDefault(false)
                     badge=if(safe && write(toCopy)) "已复制" else "点复制"
                 }
-                current.value=AnswerState(decision.full,badge,complete=true,request=id)
+                val completed=AnswerState(decision.full,badge,complete=true,request=id)
+                if(fromCapture && completed.text.isNotBlank()){
+                    captureAnswer.value=completed
+                    captureAnswerExpiry?.cancel()
+                    captureAnswerExpiry=scope.launch {
+                        delay(900000)
+                        captureAnswer.value=null
+                    }
+                }
+                current.value=completed
                 expire()
             }catch(e:CancellationException){ throw e }
             catch(e:Exception){
@@ -180,6 +204,13 @@ class Coordinator(private val app:Application, factory:()->ChatClient,private va
         return id
     }
     private var control:ResultReceiver?=null
+    private var directBinding:ServiceConnection?=null
+    private fun releaseDirectCapture(){
+        directBinding?.let { runCatching { app.unbindService(it) } }
+        directBinding=null
+    }
+    var captureReport="暂无记录"
+        private set
     override fun capture() {
         if(current.value.busy){app.notice("请先结束当前请求");return}
         if(!config.flag("consent")){error("请先确认模型发送说明");return}
@@ -187,7 +218,9 @@ class Coordinator(private val app:Application, factory:()->ChatClient,private va
         val ocr=config.flag("ocr",true)
         val profile=if(ocr)selected() else config.active(true)
         if(profile==null){error(if(ocr)"请设置文本模型" else "请设置视觉模型");return}
-        current.value=AnswerState("准备截图","截图",true,request=id)
+        val method=config["backend","Shizuku"]
+        captureReport="$method · 尚未获得画面"
+        current.value=AnswerState("准备截图","…",true,request=id)
         active=scope.launch {
             delay(120000)
             if(seq==id){this@Coordinator.cancel();error("截图超时，已停止")}
@@ -199,11 +232,17 @@ class Coordinator(private val app:Application, factory:()->ChatClient,private va
                     fd?.close();b?.getParcelable("cancel",ResultReceiver::class.java)?.send(0,null);return
                 }
                 when(code){
-                    10->control=b?.getParcelable("cancel",ResultReceiver::class.java)
+                    12->captureReport="$method · "+b?.getString("summary").orEmpty()
+                    10->{
+                        control=b?.getParcelable("cancel",ResultReceiver::class.java)
+                        current.value=current.value.copy(badge="截图")
+                    }
                     11->current.value=current.value.copy(text=b?.getString("status").orEmpty())
                     0->{
                         active?.cancel();control=null;seq++
+                        releaseDirectCapture()
                         val message=b?.getString("error")?:"截图已停止"
+                        if(captureReport.endsWith("尚未获得画面")) captureReport="$method · $message"
                         current.value=AnswerState(message,if(message.startsWith("已暂存")) "+" else "AI")
                         app.notice(message)
                     }
@@ -226,22 +265,41 @@ class Coordinator(private val app:Application, factory:()->ChatClient,private va
                                 }
                                 if(seq!=id)return@launch
                                 control=null
+                                releaseDirectCapture()
                                 check((code==1)==ocr && profile==(if(ocr)selected() else config.active(true)))
                                 current.value=AnswerState()
-                                submit(if(ocr) QuestionInput(blobs.single().decodeToString())
-                                    else QuestionInput("请按图片顺序回答其中的问题。",blobs))
+                                val question=if(ocr) QuestionInput(blobs.single().decodeToString())
+                                    else QuestionInput("请按图片顺序回答其中的问题。",blobs)
+                                start(question,retry=false,fromCapture=true)
                             } catch(_:Exception) {if(seq==id)error("截图传输中断或配置变化，未发送")}
+                            finally {if(seq==id)releaseDirectCapture()}
                         }
                     }
                 }
             }
         }
+        val multi=config.flag("multi")
+        val direct=config.flag("direct")
+        val noWindow=method=="Shizuku" && direct && !multi
+        val target=if(noWindow) DirectCaptureService::class.java else CaptureActivity::class.java
+        val request=Intent(app,target).putExtra("receiver",receiver.remoteHandle())
+            .putExtra("ocr",ocr).putExtra("backend",method)
+            .putExtra("multi",multi).putExtra("direct",direct).putExtra("edge",config.int("edge",2048))
         try {
-            app.startActivity(Intent(app,CaptureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("receiver",receiver.remoteHandle()).putExtra("ocr",ocr).putExtra("backend",config["backend","Shizuku"])
-                .putExtra("multi",config.flag("multi")).putExtra("direct",config.flag("direct"))
-                .putExtra("edge",config.int("edge",2048)))
-        } catch(_:Exception){cancel();error("无法打开截图，请检查悬浮权限")}
+            if(noWindow){
+                current.value=current.value.copy(badge="截图")
+                val connection=object:ServiceConnection{
+                    override fun onServiceConnected(name:ComponentName,binder:IBinder)=Unit
+                    override fun onServiceDisconnected(name:ComponentName){
+                        if(directBinding===this && seq==id){cancel();error("截图服务已断开，未发送")}
+                    }
+                    override fun onBindingDied(name:ComponentName)=onServiceDisconnected(name)
+                }
+                request.action="dev.moyu.capture.DIRECT_$id"
+                directBinding=connection
+                check(app.bindService(request,connection,Context.BIND_AUTO_CREATE))
+            }else app.startActivity(request.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }catch(_:Exception){cancel();error("无法启动截图，请检查悬浮权限和服务状态")}
     }
     suspend fun models(profile:Profile,key:String)=client.models(profile,key)
     suspend fun test(profile:Profile,key:String):String {
